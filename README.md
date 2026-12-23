@@ -128,6 +128,8 @@ Three rules in `building.py` make up for what a greedy choice cannot see:
 **Demo on GitHub Pages:** Settings > Pages > Deploy from a branch > `main` and `/docs`.
 `docs/` has no server, so it runs these same Python files inside the browser with [Pyodide](https://pyodide.org). It takes a few seconds to start on the first visit.
 
+**The same demo on Vercel:** Add New > Project > import this repository > Deploy. `vercel.json` makes Vercel serve `docs/`. Without it, Vercel would run `main.py` as a function, which cannot keep a simulation running in memory.
+
 **Python server on Render:** New > Blueprint > pick this repository. `render.yaml` holds the settings.
 
 After changing `static/` or a Python file, run `python build_demo.py` to update `docs/`.
