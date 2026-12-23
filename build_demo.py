@@ -19,6 +19,7 @@ def build(target):
         '<script src="static/api_server.js"></script>',
         '<script src="api_browser.js"></script>',
     )
+    (target / ".nojekyll").touch()  # tells GitHub Pages to serve the files as they are
     (target / "index.html").write_text(page.replace('"static/', '"'), encoding="utf-8")
 
 
