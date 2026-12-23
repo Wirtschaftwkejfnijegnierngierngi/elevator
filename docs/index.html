@@ -571,6 +571,7 @@ function draw(status) {
 // files as soon as they have loaded.
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/", PACKAGES = ["fastapi"];
 const PYTHON_FILES = ["elevator.py", "scheduler.py", "building.py", "traffic.py", "main.py"];
+const FILE_ENDING = "";
 let python = null, nextId = 1;
 const replies = {};
 function request(method, path, body) {
@@ -586,7 +587,7 @@ async function startPython() {
   try {
     const files = {};
     for (const name of PYTHON_FILES) {
-      const reply = await fetch("python/" + name);
+      const reply = await fetch("python/" + name + FILE_ENDING);
       if (!reply.ok) throw new Error(name);
       files[name] = await reply.text();
     }
