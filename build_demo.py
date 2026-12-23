@@ -3,7 +3,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-PAGE_FILES = ["style.css", "scene.js", "engine.js", "api_browser.js", "worker.js", "app.js", "jersey10.woff2"]
+PAGE_FILES = ["style.css", "scene.js", "api_browser.js", "worker.js", "app.js", "tradeoff.json", "jersey10.woff2"]
 PYTHON_FILES = ["elevator.py", "scheduler.py", "building.py", "traffic.py", "main.py"]
 
 
@@ -17,7 +17,7 @@ def build(target):
     page = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     page = page.replace(
         '<script src="static/api_server.js"></script>',
-        '<script src="engine.js"></script>\n<script src="api_browser.js"></script>',
+        '<script src="api_browser.js"></script>',
     )
     (target / "index.html").write_text(page.replace('"static/', '"'), encoding="utf-8")
 

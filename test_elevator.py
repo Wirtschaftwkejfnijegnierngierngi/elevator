@@ -1,4 +1,6 @@
-from building import Building
+import random
+
+from building import ENERGY_LEVELS, Building
 from elevator import CAPACITY, DOWN, UP, Elevator, Passenger
 from scheduler import first_to_arrive, least_added_time, nearest_car, try_call
 from traffic import make_traffic
@@ -86,7 +88,7 @@ def test_broken_car_gives_its_passengers_away():
 
 
 def test_waiting_caller_moves_to_a_better_car():
-    building = Building(car_count=2, parking=False)
+    building = Building(car_count=2, park_beyond=None)
     building.break_car(2)
     caller, _ = building.request(15, 1)   # only car 1, on floor 1, can come
     assert caller.car_id == 1
@@ -116,7 +118,7 @@ def test_going_up_ignores_people_going_down():
 
 
 def test_estimate_is_exact_when_nobody_else_calls():
-    building = Building(swaps=False, parking=False)
+    building = Building(swaps=False, park_beyond=None)
     for from_floor, to_floor in [(3, 12), (9, 1), (4, 15), (14, 2), (8, 9), (7, 3), (7, 12)]:
         passenger, offers = building.request(from_floor, to_floor)
     while building.is_busy():
@@ -166,7 +168,46 @@ def test_idle_cars_spread_out_when_no_floor_is_busy():
         building.step()
     for _ in range(40):
         building.step()
-    assert [car.floor for car in building.cars] == [1, 3, 6, 9, 12, 15]
+    for floor in range(1, 16):       # wherever the next call comes from, a car is close
+        assert min(abs(car.floor - floor) for car in building.cars) <= 3
+
+
+def test_saving_energy_keeps_idle_cars_still():
+    building = Building(park_beyond=None)
+    building.request(1, 15)
+    while building.is_busy():
+        building.step()
+    floors = [car.floor for car in building.cars]
+    for _ in range(60):
+        building.step()
+    assert [car.floor for car in building.cars] == floors
+
+
+def test_random_chaos():
+    """200 random buildings with calls, breakdowns and repairs. The rules must always hold."""
+    for seed in range(200):
+        rng = random.Random(seed)
+        building = Building(floors=rng.randint(5, 15), car_count=rng.randint(1, 6),
+                            park_beyond=rng.choice(ENERGY_LEVELS), swaps=rng.random() < 0.5)
+        for _ in range(150):
+            if rng.random() < rng.choice([0.1, 0.5, 0.9]):
+                building.request(*rng.sample(range(1, building.floors + 1), 2))
+            if rng.random() < 0.02:
+                building.break_car(rng.randint(1, len(building.cars)))
+            if rng.random() < 0.04:
+                building.repair_car(rng.randint(1, len(building.cars)))
+            building.step()
+            for car in building.cars:
+                assert 1 <= car.floor <= building.floors
+                assert len(car.riding) <= CAPACITY
+                assert len({p.direction for p in car.riding}) <= 1
+            arrived = sum(p.dropoff_time is not None for p in building.passengers)
+            assert building.people_inside() + arrived == len(building.passengers)
+        for car in building.cars:
+            building.repair_car(car.id)
+        while building.is_busy():
+            building.step()
+        assert len(building.trip_times()) == len(building.passengers)   # nobody is ever lost
 
 
 def test_counter_drops_as_people_leave():

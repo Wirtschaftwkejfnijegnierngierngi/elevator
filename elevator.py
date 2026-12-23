@@ -68,6 +68,9 @@ class Elevator:
 
     # ---------- taking calls ----------
 
+    def is_idle(self):
+        return self.in_service and self.door_timer == 0 and not self.waiting and not self.riding
+
     def is_going_back(self):
         """True when the car is travelling to the START of its sweep.
 

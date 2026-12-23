@@ -23,6 +23,7 @@
   <div class="set"><label>Traffic <select id="traffic"><option value="none">nobody</option><option value="light">quiet</option><option value="normal">normal</option><option value="peak">busy</option><option value="morning rush">morning rush</option></select></label>
   <label>Speed <select id="speed"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select></label>
   <button id="pause" type="button">Pause</button></div>
+  <div class="set"><label for="energy">Save time</label><input id="energy" type="range" min="0" max="4" step="1" value="0" aria-label="Energy level: left saves time, right saves energy"><label for="energy">Save energy</label></div>
   <form id="height"><label>Floors <input id="floors" type="number" min="5" max="15" value="15" required></label><button>Rebuild</button><span id="metres"></span></form>
 </div>
 <main>
@@ -30,6 +31,11 @@
     <h2 id="calltitle">Last call</h2>
     <p id="callresult"></p>
     <div class="wide"><table class="options"><thead><tr id="optioncars"></tr></thead><tbody id="options"></tbody></table></div>
+  </section>
+  <section>
+    <h2 id="tradetitle">Time against energy</h2>
+    <p id="tradenote"></p>
+    <div id="chart"></div>
   </section>
   <section>
     <h2>So far</h2>

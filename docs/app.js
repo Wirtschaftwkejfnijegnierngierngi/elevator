@@ -65,13 +65,15 @@ function drawCall({from_floor, to_floor, nearest, ours}) {
   }
 }
 
-let latest;
+let latest, demo = null, touched = false;
 function draw(status) {
   latest = status;
   const {settings, buildings, crowd, call, height} = status;
   Scene.update(buildings, call && call.id, settings.paused ? 0 : settings.speed, height.floors);
   drawSigns(buildings);
   $("message").textContent = crowd ? crowdMessage(status) : "";
+  document.body.classList.remove("starting");
+  if (!demo) demo = setTimeout(playDemo, 2500);
   $("metres").textContent = `${height.metres} m tall`;
   if (document.activeElement !== $("floors")) $("floors").value = height.floors;
   for (const id of ["from", "to"]) {
@@ -80,6 +82,9 @@ function draw(status) {
   }
   if (call) drawCall(call);
   buildings.ours.cars.forEach((car, i) => breakers[i].setAttribute("aria-pressed", !car.in_service));
+
+  drawTradeoff(settings);
+  if (document.activeElement !== $("energy")) $("energy").value = settings.energy;
 
   $("stops").replaceChildren();
   for (const car of buildings.ours.cars) {
@@ -96,6 +101,47 @@ function draw(status) {
   if (document.activeElement !== $("traffic")) $("traffic").value = settings.traffic;
   if (document.activeElement !== $("speed")) $("speed").value = settings.speed;
 }
+
+// ---------- time against energy: measured by tradeoff.py ----------
+let tradeoff = null, drawn = "";
+const TRAFFIC_NAMES = {none: "light", light: "light", normal: "normal", peak: "peak", "morning rush": "morning rush"};
+const WORDS = {light: "quiet", normal: "normal", peak: "busy", "morning rush": "morning rush"};
+function drawTradeoff({traffic, energy}) {
+  const kind = TRAFFIC_NAMES[traffic], width = $("chart").clientWidth, key = [kind, energy, width].join();
+  if (!tradeoff || key === drawn) return;
+  drawn = key;
+  const {levels, nearest} = tradeoff[kind], now = levels[energy];
+  $("tradetitle").textContent = `Time against energy, ${WORDS[kind]} traffic`;
+  $("tradenote").textContent = `This setting: ${now.wait.toFixed(1)} s average wait, ${now.floors.toFixed(1)} floors travelled per person. Nearest car: ${nearest.wait.toFixed(1)} s, ${nearest.floors.toFixed(1)} floors.`;
+  $("chart").replaceChildren();
+  const make = (tag, attributes, text = "") => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const name in attributes) node.setAttribute(name, attributes[name]);
+    node.textContent = text;
+    return node;
+  };
+  const height = 250, svg = make("svg", {viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Average wait against floors travelled for the five energy settings"});
+  const left = 54, bottom = height - 48, floors = levels.map(l => l.floors), waits = levels.map(l => l.wait);
+  const lowF = Math.floor(Math.min(...floors)), highF = Math.max(lowF + 1, Math.ceil(Math.max(...floors))), topW = Math.ceil(Math.max(...waits) + 0.5);
+  const x = f => left + 20 + (f - lowF) / (highF - lowF) * (width - left - 70), y = w => bottom - w / topW * (bottom - 26);
+  for (let w = 0; w <= topW; w++) {
+    svg.append(make("path", {d: `M${left} ${y(w)}H${width}`, stroke: "#4d3338", "stroke-width": w ? 1 : 2}));
+    svg.append(make("text", {x: left - 8, y: y(w) + 6, "text-anchor": "end", class: "quiet"}, w + " s"));
+  }
+  for (let f = lowF; f <= highF; f++) svg.append(make("text", {x: x(f), y: bottom + 20, "text-anchor": "middle", class: "quiet"}, f));
+  svg.append(make("text", {x: width, y: height - 6, "text-anchor": "end", class: "quiet"}, "floors travelled per person"));
+  svg.append(make("text", {x: 0, y: 14, class: "quiet"}, "average wait"));
+  svg.append(make("path", {d: "M" + levels.map(l => `${x(l.floors)} ${y(l.wait)}`).join("L"), fill: "none", stroke: "#b8a08c", "stroke-width": 2}));
+  levels.forEach((l, i) => {
+    const on = i === energy, size = on ? 16 : 10;
+    const dot = make("rect", {x: x(l.floors) - size / 2, y: y(l.wait) - size / 2, width: size, height: size, fill: on ? "#f0b449" : "#b8a08c", stroke: "#2b1a22", "stroke-width": 2});
+    dot.append(make("title", {}, `${l.wait.toFixed(1)} s, ${l.floors.toFixed(1)} floors`));
+    svg.append(dot);
+    if (on) svg.append(make("text", {x: x(l.floors), y: y(l.wait) - 16, "text-anchor": "middle"}, l.wait.toFixed(1) + " s"));
+  });
+  $("chart").append(svg);
+}
+fetch(document.querySelector("link[rel=stylesheet]").href.replace("style.css", "tradeoff.json")).then(r => r.json()).then(data => { tradeoff = data; });
 
 // ---------- requests ----------
 const log = [];
@@ -121,13 +167,13 @@ async function refresh() {
     draw(JSON.parse((await request("GET", "/status")).body));
   } catch (error) {
     console.error(error);
-    $("message").textContent = "The server has stopped";
+    $("message").textContent = latest ? "The server has stopped" : "Python could not start. Check your connection and reload the page";
   }
   asking = false;
 }
 
 // ---------- buttons ----------
-const saveSettings = paused => send("PUT", "/settings", {traffic: $("traffic").value, speed: Number($("speed").value), paused});
+const saveSettings = paused => send("PUT", "/settings", {traffic: $("traffic").value, speed: Number($("speed").value), energy: Number($("energy").value), paused});
 const toggleCar = id => send("PUT", "/cars/" + id, {in_service: !latest.buildings.ours.cars[id - 1].in_service});
 Scene.onCarClick(toggleCar);
 $("crowd").onsubmit = e => {
@@ -147,8 +193,16 @@ $("height").onsubmit = e => {
   send("PUT", "/building", {floors: Number($("floors").value)});
 };
 $("from").oninput = $("to").oninput = () => $("to").setCustomValidity("");
-$("traffic").onchange = $("speed").onchange = () => saveSettings(latest.settings.paused);
+$("traffic").onchange = $("speed").onchange = $("energy").onchange = () => saveSettings(latest.settings.paused);
 $("pause").onclick = () => saveSettings(!latest.settings.paused);
 
+// A visitor who does nothing still sees a race: 20 people go home by themselves, once.
+addEventListener("pointerdown", () => { touched = true; }, {capture: true});
+addEventListener("keydown", () => { touched = true; }, {capture: true});
+function playDemo() {
+  if (!touched && !latest.crowd) send("POST", "/crowds", {kind: "home", size: 20});
+}
+
+document.body.classList.add("starting");
 refresh();
 setInterval(refresh, 250);

@@ -34,9 +34,12 @@ let request;
 onmessage = async ({data}) => {
   if (data.start) {
     try {
+      postMessage({progress: "Starting Python. The first visit takes a few seconds"});
       const {loadPyodide} = await import(data.start.pyodide + "pyodide.mjs");
       const python = await loadPyodide({indexURL: data.start.pyodide});
+      postMessage({progress: "Starting Python. Loading FastAPI"});
       await python.loadPackage(data.start.packages);
+      postMessage({progress: "Starting Python. Filling the towers with people"});
       python.FS.mkdirTree("/project/static");
       for (const [name, code] of Object.entries(data.start.files)) python.FS.writeFile("/project/" + name, code);
       python.runPython("import sys; sys.path.insert(0, '/project')");

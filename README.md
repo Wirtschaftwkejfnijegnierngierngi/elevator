@@ -8,34 +8,44 @@ Both towers get exactly the same calls. The left one sends the nearest car. The 
 
 ## Results
 
-15 floors, 6 cars, 30 simulated runs of 30 minutes for each kind of traffic.
+15 floors, 6 cars, 30 simulated runs of 30 minutes for each kind of traffic. ± is the 95% confidence margin.
 
 | Average wait | Nearest car | First to arrive | This scheduler |
 |---|---|---|---|
-| Light | 3.9 s | 2.5 s | **1.4 s** |
-| Normal | 7.1 s | 2.8 s | **2.0 s** |
-| Busy | 18.2 s | 5.1 s | **4.5 s** |
-| Morning rush | 24.4 s | 4.8 s | **1.7 s** |
+| Light | 3.9 ±0.3 s | 2.5 ±0.1 s | **1.5 s** |
+| Normal | 7.1 ±0.3 s | 2.8 ±0.1 s | **1.8 s** |
+| Busy | 18.2 ±0.5 s | 5.1 ±0.1 s | **4.4 ±0.1 s** |
+| Morning rush | 24.4 ±0.9 s | 4.8 ±0.1 s | **1.6 ±0.1 s** |
 
-| | Nearest car | First to arrive | This scheduler |
+| Busy traffic | Nearest car | First to arrive | This scheduler |
 |---|---|---|---|
-| Longest wait, busy | 128 s | 79 s | **31 s** |
-| 95% of people wait at most, busy | 64 s | 16 s | **12 s** |
-| Average trip, call to exit, busy | 31.4 s | 17.5 s | **16.2 s** |
-| Floors travelled per person, light | 7.0 | 7.0 | 11.3 |
-| Floors travelled per person, busy | 5.1 | 5.5 | 6.8 |
-| Floors travelled per person, morning rush | 3.7 | 3.7 | 7.9 |
+| Longest wait | 128 s | 79 s | **38 s** |
+| 95% of people wait at most | 64 s | 16 s | **12 s** |
+| Average trip, call to exit | 31.4 s | 17.5 s | **15.9 s** |
 
-**The cost:** shorter waits use more energy. Empty cars drive to where the next call is likely, so they travel about 60% further in light traffic and about twice as far in the morning rush.
+### What does one second less waiting cost in energy?
 
-**How close is it to the best possible?** `best_possible.py` knows every call in advance and keeps improving the plan until nothing helps. No real scheduler can know that much.
+Short waits need cars that drive to a good place while empty, and that uses energy. The slider on the page sets how far away an empty car must be before it bothers to move. `tradeoff.py` measured each setting (average wait / floors travelled per person):
+
+| Traffic | Save time | | | | Save energy |
+|---|---|---|---|---|---|
+| Light | 1.5 s / 10.1 | 1.7 s / 9.0 | 1.8 s / 8.4 | 2.0 s / 7.8 | 2.4 s / 7.0 |
+| Normal | 1.8 s / 9.2 | 1.9 s / 8.5 | 2.0 s / 8.1 | 2.3 s / 7.4 | 2.7 s / 6.6 |
+| Busy | 4.4 s / 6.6 | 4.4 s / 6.5 | 4.5 s / 6.4 | 4.5 s / 6.1 | 4.6 s / 5.7 |
+| Morning rush | 1.6 s / 7.7 | 1.6 s / 7.5 | 1.6 s / 7.3 | 1.7 s / 6.9 | 4.7 s / 3.9 |
+
+**In busy traffic, saving energy is almost free:** the cars are rarely empty, so 14% less travel costs only 0.2 s of waiting. In light traffic, 31% less travel costs almost a full second. So a building could switch to saving energy whenever it is busy, and almost nobody would notice.
+
+### How close is it to the best possible?
+
+`best_possible.py` knows every call in advance and keeps improving the plan until nothing helps. No real scheduler can know that much.
 
 | Average wait, five-minute runs | This scheduler | Best plan found |
 |---|---|---|
-| Light | 1.2 s | 1.2 s |
-| Normal | 1.9 s | 1.9 s |
-| Busy | 4.0 s | 3.8 s |
-| Morning rush | 1.4 s | 1.2 s |
+| Light | 1.4 s | 1.4 s |
+| Normal | 1.7 s | 1.6 s |
+| Busy | 3.8 s | 3.8 s |
+| Morning rush | 1.2 s | 1.0 s |
 
 This is the best plan the search found, not a proof that nothing better exists.
 
@@ -46,9 +56,11 @@ This is the best plan the search found, not a proof that nothing better exists.
 The first run installs FastAPI and Uvicorn into a private `.venv` folder, then the page opens in your browser. Keep the terminal window open while you use it.
 
     pip install -r requirements.txt
-    python -m pytest            # 31 tests
-    python benchmark.py         # the first two tables, about 5 minutes
-    python best_possible.py     # the last table, about 5 minutes
+    python -m pytest            # 26 tests, one of them runs 200 random buildings
+    python benchmark.py         # the first two tables
+    python tradeoff.py          # the energy table and the chart on the page
+    python best_possible.py     # the last table. Each of these takes a few minutes
+    python try_my_rule.py       # race your own rule from my_rule.py
 
 ## How each part of the stack is used
 
@@ -89,8 +101,8 @@ Three rules in `building.py` make up for what a greedy choice cannot see:
 
 | Rule | What it does | What it was worth |
 |---|---|---|
-| `reconsider_one_caller()` | Each second, checks whether one waiting caller would now be better off with another car | Longest wait in busy traffic: 54 s down to 31 s |
-| `park_idle_cars()` | If at least half of recent calls start on one floor, empty cars wait there. Otherwise they spread out | Morning rush wait: 4.7 s down to 1.7 s. Light traffic: 2.4 s down to 1.4 s |
+| `reconsider_one_caller()` | Each second, checks whether one waiting caller would now be better off with another car | When three cars break and return in busy traffic: longest wait 48 s down to 36 s. On a calm day it makes no difference |
+| `park_idle_cars()` | Empty cars wait where the next call is likely: all at one floor if half of recent calls start there, otherwise spread out | Morning rush wait: 4.7 s down to 1.6 s. Light traffic: 2.4 s down to 1.5 s |
 | `break_car()` | A broken car stops, and everyone waiting for it or inside it gets another car | Nobody is stranded |
 
 ### REST API: how the page talks to Python
@@ -101,7 +113,7 @@ Three rules in `building.py` make up for what a greedy choice cannot see:
 | `POST /crowds` | A crowd calls at once: `{"kind": "home", "size": 20}`. `kind` is `home` or `lobby`, `size` is 1 to 100 |
 | `PUT /cars/{id}` | Break a car or repair it: `{"in_service": false}` |
 | `PUT /building` | Change the height: `{"floors": 8}`, from 5 to 15. Both towers are rebuilt and start again |
-| `PUT /settings` | Traffic, speed and pause |
+| `PUT /settings` | Traffic, speed, pause and energy level (0 saves time, 4 saves energy) |
 | `GET /status` | Everything the page shows, including the height in floors and metres |
 
 - Wrong input gets error 400 or 422 with the reason. FastAPI writes the interactive docs at `/docs`.
@@ -110,7 +122,7 @@ Three rules in `building.py` make up for what a greedy choice cannot see:
 ## Deploy it
 
 **Demo on GitHub Pages:** Settings > Pages > Deploy from a branch > `main` and `/docs`.
-`docs/` has no server, so it runs these same Python files inside the browser with [Pyodide](https://pyodide.org). While Python loads, a JavaScript copy of the scheduler answers instead. The page says which one is running.
+`docs/` has no server, so it runs these same Python files inside the browser with [Pyodide](https://pyodide.org). It takes a few seconds to start on the first visit.
 
 **Python server on Render:** New > Blueprint > pick this repository. `render.yaml` holds the settings.
 
@@ -125,11 +137,19 @@ After changing `static/` or a Python file, run `python build_demo.py` to update 
 | `building.py` | All cars and callers, swapping, parking |
 | `traffic.py` | Random callers, including the morning rush |
 | `main.py` | REST API |
-| `benchmark.py`, `best_possible.py` | The results above |
+| `benchmark.py`, `tradeoff.py`, `best_possible.py` | The results above |
+| `my_rule.py`, `try_my_rule.py` | Write a scheduling rule and race it against the others |
 | `test_elevator.py`, `test_api.py` | Tests for the simulation and the API |
-| `test_browser_copy.py` | Checks that the JavaScript copy gives the same results as Python |
+| `test_demo.py` | Checks that `docs/` is up to date |
 | `static/` | The page. `scene.js` draws the towers |
 | `run.py`, `start.bat` | Launcher |
+
+## Design decisions
+
+- **Cars have a limit, and you can see it.** Without one, sending 100 people proves nothing. Each car holds 8, says FULL, and refuses a call it has no room for.
+- **People leave through the ground floor,** and the counter drops as they do, so you can see when a building is really empty.
+- **The height can change.** A rule tuned for 15 floors should still work in 5, and rebuilding the towers makes that easy to check.
+- **The simulation shows, this file explains.** The page has no text about how it works.
 
 ## Limits
 

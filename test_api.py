@@ -51,6 +51,14 @@ def test_check_and_change_the_height(client):
     client.put("/building", json={"floors": 15})
 
 
+def test_energy_level(client):
+    settings = {"traffic": "peak", "speed": 1, "paused": False}
+    assert client.put("/settings", json={**settings, "energy": 4}).status_code == 200
+    assert client.get("/status").json()["settings"]["energy"] == 4
+    assert client.put("/settings", json={**settings, "energy": 5}).status_code == 422
+    client.put("/settings", json=settings)
+
+
 def test_visitors_do_not_share_a_building(client):
     paused = {"traffic": "none", "speed": 1, "paused": True}
     client.put("/settings", json=paused, headers={"X-Visitor": "anna"})

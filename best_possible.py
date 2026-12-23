@@ -21,7 +21,7 @@ class FixedPlan(Building):
     """A building that follows a list saying which car takes each call."""
 
     def __init__(self, plan):
-        super().__init__(FLOORS, swaps=False, parking=True)
+        super().__init__(FLOORS, swaps=False)
         self.plan = plan
 
     def find_car_for(self, passenger):

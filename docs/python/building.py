@@ -4,6 +4,10 @@ from collections import deque
 from elevator import IDLE, Elevator, Passenger
 from scheduler import choose_car, least_added_time, try_call
 
+# An idle car only moves to a better waiting place if it is further away than this many
+# floors. Small numbers save time, big numbers save energy. None: idle cars never move.
+ENERGY_LEVELS = [2, 3, 4, 6, None]
+
 SWAP_GAIN = 5       # only move a caller to another car if it saves at least this many seconds
 RECENT_CALLS = 30   # how many calls the parking rule looks back at
 FLOOR_HEIGHT = 3    # metres
@@ -12,11 +16,11 @@ BUSY_SHARE = 0.5    # a floor is "busy" when this share of recent calls start th
 
 class Building:
     def __init__(self, floors=15, car_count=6, cost_function=least_added_time,
-                 swaps=True, parking=True):
+                 swaps=True, park_beyond=ENERGY_LEVELS[0]):
         self.floors = floors
         self.cost_function = cost_function
         self.swaps = swaps        # may a waiting caller be given a better car?
-        self.parking = parking    # may idle cars move to where the next call is likely?
+        self.park_beyond = park_beyond  # see ENERGY_LEVELS
         self.time = 0
         self.passengers = []
         self.unassigned = []      # callers waiting for a car with a free place
@@ -83,8 +87,7 @@ class Building:
             self.find_car_for(passenger)
         if self.swaps:
             self.reconsider_one_caller()
-        if self.parking:
-            self.park_idle_cars()
+        self.park_idle_cars()
 
     def reconsider_one_caller(self):
         """Each second, check one waiting caller: would another car now be better?"""
@@ -113,15 +116,32 @@ class Building:
         """Idle cars wait where the next call is likely.
 
         If most recent calls start on one floor, they all wait there. Otherwise they
-        spread out, so that one of them is always close.
+        spread out: the lowest idle car takes the lowest place, and so on up.
         """
-        busy_floor = None
-        if len(self.recent) == RECENT_CALLS:
-            floor = max(set(self.recent), key=self.recent.count)
-            if self.recent.count(floor) >= BUSY_SHARE * RECENT_CALLS:
-                busy_floor = floor
-        for index, car in enumerate(self.cars):
-            car.park_floor = busy_floor or self.home_floor(index, len(self.cars))
+        for car in self.cars:
+            if not car.is_idle():
+                car.park_floor = None
+        if self.park_beyond is None:
+            return
+
+        idle_cars = sorted([car for car in self.cars if car.is_idle()], key=lambda car: car.floor)
+        busy_floor = self.find_busy_floor()
+        for index, car in enumerate(idle_cars):
+            place = busy_floor or self.waiting_place(index, len(idle_cars))
+            is_driving = car.park_floor is not None and car.floor != car.park_floor
+            if is_driving and abs(car.park_floor - place) <= self.park_beyond:
+                continue  # close enough: do not keep changing direction
+            car.park_floor = place if abs(car.floor - place) > self.park_beyond else None
+
+    def find_busy_floor(self):
+        if len(self.recent) < RECENT_CALLS:
+            return None
+        floor = max(set(self.recent), key=self.recent.count)
+        return floor if self.recent.count(floor) >= BUSY_SHARE * RECENT_CALLS else None
+
+    def waiting_place(self, index, car_count):
+        """The middle of each equal slice of the building. Two cars in 15 floors: 4 and 11."""
+        return int(1.5 + (index + 0.5) * (self.floors - 1) / car_count)
 
     # ---------- breakdowns ----------
 

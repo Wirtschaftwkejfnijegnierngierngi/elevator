@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from building import Building
+from building import ENERGY_LEVELS, Building
 from elevator import CAPACITY
 from scheduler import nearest_car
 from traffic import TRAFFIC, random_trip
@@ -38,6 +38,7 @@ class Settings(BaseModel):
     traffic: Literal["none", "light", "normal", "peak", "morning rush"]
     speed: Literal[1, 2, 4]
     paused: bool
+    energy: int = Field(0, ge=0, lt=len(ENERGY_LEVELS))  # 0 saves time, the highest saves energy
 
 
 class Height(BaseModel):
@@ -54,16 +55,20 @@ class Simulation:
     def __init__(self, floors=TALLEST, settings=None):
         self.floors = floors
         self.buildings = {
-            "nearest": Building(floors, cost_function=nearest_car, swaps=False, parking=False),
+            "nearest": Building(floors, cost_function=nearest_car, swaps=False, park_beyond=None),
             "ours": Building(floors),
         }
-        self.settings = settings or Settings(traffic="peak", speed=1, paused=False)
+        self.change_settings(settings or Settings(traffic="peak", speed=1, paused=False))
         self.followed = None  # the call explained on the page
         self.crowd = None     # the latest group of people sent together
         self.last_seen = time.monotonic()
         for _ in range(WARM_UP):
             self.tick()
         self.follow_random_call()
+
+    def change_settings(self, settings):
+        self.settings = settings
+        self.buildings["ours"].park_beyond = ENERGY_LEVELS[settings.energy]
 
     def tick(self):
         """One simulated second."""
@@ -260,8 +265,8 @@ async def change_height(body: Height, visitor: str = Visitor):
 
 @app.put("/settings")
 async def change_settings(body: Settings, visitor: str = Visitor):
-    """Change traffic, speed or pause."""
-    simulation_for(visitor).settings = body
+    """Change traffic, speed, pause or the energy level."""
+    simulation_for(visitor).change_settings(body)
     return body
 
 
