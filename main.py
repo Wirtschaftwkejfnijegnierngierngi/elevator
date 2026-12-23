@@ -70,6 +70,14 @@ class Simulation:
         self.settings = settings
         self.buildings["ours"].park_beyond = ENERGY_LEVELS[settings.energy]
 
+    def change_height(self, floors):
+        self.floors = floors
+        for building in self.buildings.values():
+            building.change_height(floors)
+        if max(self.followed["from_floor"], self.followed["to_floor"]) > floors:
+            self.follow_random_call()  # the call on the page used a floor that is gone
+        return {"floors": floors, "metres": self.buildings["ours"].height()}
+
     def tick(self):
         """One simulated second."""
         if random.random() < TRAFFIC[self.settings.traffic]:
@@ -257,10 +265,8 @@ async def change_car(car_id: int, body: CarService, visitor: str = Visitor):
 
 @app.put("/building")
 async def change_height(body: Height, visitor: str = Visitor):
-    """Make both buildings lower or taller. They start again with nobody inside from before."""
-    old = simulation_for(visitor)
-    simulations[visitor] = Simulation(body.floors, old.settings)
-    return {"floors": body.floors, "metres": simulations[visitor].buildings["ours"].height()}
+    """Take floors off the top of both buildings, or add them, while everything keeps running."""
+    return simulation_for(visitor).change_height(body.floors)
 
 
 @app.put("/settings")

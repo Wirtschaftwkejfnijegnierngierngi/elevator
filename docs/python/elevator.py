@@ -31,6 +31,16 @@ class Passenger:
     def direction(self):
         return UP if self.to_floor > self.from_floor else DOWN
 
+    def move_below(self, top):
+        self.from_floor = min(self.from_floor, top)
+        self.to_floor = min(self.to_floor, top)
+
+    def finish_if_there(self, now):
+        """Both floors are gone, so there is nowhere left to ride to."""
+        if self.from_floor == self.to_floor:
+            self.dropoff_time = now
+            self.car_id = None
+
 
 class Elevator:
     def __init__(self, car_id, start_floor):
@@ -103,12 +113,15 @@ class Elevator:
     def remove(self, passenger):
         """Take a waiting passenger off this car and plan its stops again."""
         self.waiting.remove(passenger)
-        was_going_back = self.is_going_back()
+        self.plan_again(push_all=self.is_going_back())
+
+    def plan_again(self, push_all):
+        """Empty the queues and add every stop again. push_all: none of them is behind us."""
         self.up_stops, self.down_stops, self.later = [], [], []
         stops = [(p.to_floor, p.direction) for p in self.riding]
         stops += [(p.from_floor, p.direction) for p in self.waiting]
         for floor, direction in stops:
-            if was_going_back:
+            if push_all:
                 self.push(floor, direction)
             else:
                 self.add_stop(floor, direction)
@@ -214,6 +227,25 @@ class Elevator:
 
         walking_time = (moved + PEOPLE_PER_SECOND - 1) // PEOPLE_PER_SECOND  # rounded up
         self.door_timer = max(self.door_timer, DOOR_TIME + walking_time)
+
+    # ---------- the building gets lower ----------
+
+    def stay_below(self, top, now):
+        """Floors above `top` are gone. Everyone who was there, or going there, uses `top`."""
+        was_going_back = self.is_going_back()
+        self.floor = min(self.floor, top)
+        self.park_floor = None
+        for passenger in self.riding + self.waiting:
+            passenger.move_below(top)
+        for passenger in self.riding:
+            if passenger.to_floor == self.floor:
+                passenger.dropoff_time = now
+        for passenger in self.waiting:
+            passenger.finish_if_there(now)
+        self.riding = [p for p in self.riding if p.dropoff_time is None]
+        self.waiting = [p for p in self.waiting if p.dropoff_time is None]
+        at_the_top = self.floor == top and self.sweep == DOWN  # so every stop is ahead
+        self.plan_again(push_all=was_going_back or at_the_top)
 
     # ---------- breaking down ----------
 

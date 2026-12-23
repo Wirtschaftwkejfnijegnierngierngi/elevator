@@ -81,7 +81,9 @@ function draw(status) {
   document.body.classList.remove("starting");
   if (!demo) demo = setTimeout(playDemo, 2500);
   $("metres").textContent = `${height.metres} m tall`;
-  if (document.activeElement !== $("floors")) $("floors").value = height.floors;
+  $("floors").textContent = height.floors;
+  $("lower").disabled = height.floors <= 5;
+  $("taller").disabled = height.floors >= 15;
   for (const id of ["from", "to"]) {
     $(id).max = height.floors;
     if (Number($(id).value) > height.floors) $(id).value = id === "to" ? height.floors : 1;
@@ -199,11 +201,8 @@ $("one").onsubmit = e => {
   if (same) return $("to").reportValidity();
   send("POST", "/requests", {from_floor: Number($("from").value), to_floor: Number($("to").value)});
 };
-$("height").onsubmit = e => {
-  e.preventDefault();
-  $("floors").blur();
-  send("PUT", "/building", {floors: Number($("floors").value)});
-};
+$("lower").onclick = () => send("PUT", "/building", {floors: latest.height.floors - 1});
+$("taller").onclick = () => send("PUT", "/building", {floors: latest.height.floors + 1});
 $("from").oninput = $("to").oninput = () => $("to").setCustomValidity("");
 $("traffic").onchange = $("speed").onchange = $("energy").onchange = () => saveSettings(latest.settings.paused);
 $("pause").onclick = () => saveSettings(!latest.settings.paused);

@@ -143,6 +143,19 @@ class Building:
         """The middle of each equal slice of the building. Two cars in 15 floors: 4 and 11."""
         return int(1.5 + (index + 0.5) * (self.floors - 1) / car_count)
 
+    # ---------- floors ----------
+
+    def change_height(self, floors):
+        """Add floors on top, or take them away. Everybody else carries on."""
+        self.floors = floors
+        for car in self.cars:
+            car.stay_below(floors, self.time)
+        for passenger in self.unassigned:
+            passenger.move_below(floors)
+            passenger.finish_if_there(self.time)
+        self.unassigned = [p for p in self.unassigned if p.dropoff_time is None]
+        self.recent = deque((min(floor, floors) for floor in self.recent), maxlen=RECENT_CALLS)
+
     # ---------- breakdowns ----------
 
     def break_car(self, car_id):

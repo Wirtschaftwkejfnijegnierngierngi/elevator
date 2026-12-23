@@ -199,6 +199,38 @@ const Scene = (() => {
     if (open) box(x + 3, base - 13, 1, 14, "#8a5a38");
   }
 
+  // ---------- floors that were just taken away ----------
+  let rubble = [];
+  function knockDown(floor) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const key in towers) {
+      for (let i = 0; i < 46; i++) {
+        rubble.push({x: towers[key].x + Math.random() * (room + CARS * SHAFT + 2 * WALL), y: ground(floor) - Math.random() * FLOOR, size: 1 + Math.floor(Math.random() * 3),
+          sideways: (Math.random() - 0.5) * 46, down: -Math.random() * 34, left: 0.5 + Math.random() * 0.6, colour: pick(["#6e3a35", "#8f4e42", "#b87058", "#50403a", "#ffe2a0"], i)});
+      }
+    }
+  }
+  function drawRubble(seconds) {
+    rubble = rubble.filter(piece => (piece.left -= seconds) > 0);
+    for (const piece of rubble) {
+      piece.down += 190 * seconds;
+      piece.x += piece.sideways * seconds;
+      piece.y += piece.down * seconds;
+      box(piece.x, piece.y, piece.size, piece.size, piece.colour);
+    }
+  }
+  function changeHeight(newFloors) {
+    const old = floors;
+    floors = newFloors;
+    drawBackdrop();
+    for (let f = floors + 1; f <= old; f++) knockDown(f);
+    for (const key in towers) {
+      const tower = towers[key];
+      if (tower.cars) for (const car of tower.cars) car.at = Math.min(car.at, floors);
+      for (const [id, p] of tower.people) if (p.floor > floors && p.state !== "queue") tower.people.delete(id);
+    }
+  }
+
   // ---------- the loop ----------
   let last = 0;
   function frame(now) {
@@ -224,6 +256,7 @@ const Scene = (() => {
         if (p.id === tower.yours && p.state === "queue") marker(x, ground(p.floor) - 12);
       }
     }
+    drawRubble(seconds);
     requestAnimationFrame(frame);
   }
 
@@ -269,11 +302,7 @@ const Scene = (() => {
     onCarClick(action) { onCar = action; },
     update(buildings, yours, newSpeed, newFloors) {
       speed = newSpeed;
-      if (newFloors !== floors) {
-        floors = newFloors;
-        for (const key in towers) { towers[key].cars = null; towers[key].riding.clear(); }
-        resize();
-      }
+      if (newFloors !== floors) changeHeight(newFloors);
       for (const key in towers) {
         const tower = towers[key], first = !tower.cars || tower.redrawn;
         tower.redrawn = false;

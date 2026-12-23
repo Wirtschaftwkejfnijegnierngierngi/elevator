@@ -31,6 +31,8 @@ input[type=range] { appearance: none; width: 130px; height: 14px; padding: 0; cu
 input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height: 30px; background: var(--lamp); box-shadow: inset -3px -3px #a9712a, inset 3px 3px #ffdb8f; }
 input[type=range]::-moz-range-thumb { width: 18px; height: 30px; border: 0; border-radius: 0; background: var(--lamp); box-shadow: inset -3px -3px #a9712a, inset 3px 3px #ffdb8f; }
 select { padding: 2px 4px 0 10px; }
+button:disabled { opacity: 0.4; cursor: default; }
+#floors { min-width: 1.4em; text-align: center; }
 #breakers { display: flex; gap: 4px; }
 #breakers button { padding: 2px 11px 0; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 1px; }

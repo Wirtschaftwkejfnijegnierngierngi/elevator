@@ -184,7 +184,7 @@ def test_saving_energy_keeps_idle_cars_still():
 
 
 def test_random_chaos():
-    """200 random buildings with calls, breakdowns and repairs. The rules must always hold."""
+    """200 random buildings with calls, breakdowns, repairs and floors coming and going."""
     for seed in range(200):
         rng = random.Random(seed)
         building = Building(floors=rng.randint(5, 15), car_count=rng.randint(1, 6),
@@ -196,6 +196,8 @@ def test_random_chaos():
                 building.break_car(rng.randint(1, len(building.cars)))
             if rng.random() < 0.04:
                 building.repair_car(rng.randint(1, len(building.cars)))
+            if rng.random() < 0.05:
+                building.change_height(rng.randint(5, 15))
             building.step()
             for car in building.cars:
                 assert 1 <= car.floor <= building.floors
@@ -243,3 +245,27 @@ def test_rounds_are_in_the_order_the_car_serves_them():
     assert this_round == [(7, UP), (9, UP)]
     # it turns around for 8 and 4, then comes back up for 3, which it had already passed
     assert next_round == [(8, DOWN), (4, DOWN), (3, UP)]
+
+
+def test_a_floor_can_disappear():
+    building = Building(floors=15, car_count=1, park_beyond=None)
+    car = building.cars[0]
+    leaving, arriving, nowhere = [building.request(*trip)[0] for trip in [(14, 2), (3, 15), (12, 15)]]
+    building.change_height(10)
+    assert (leaving.from_floor, leaving.to_floor) == (10, 2)    # waits on the new top floor
+    assert (arriving.from_floor, arriving.to_floor) == (3, 10)  # gets out at the new top floor
+    assert nowhere.dropoff_time is not None                     # both of its floors are gone
+    while building.is_busy():
+        building.step()
+        assert car.floor <= 10
+    assert leaving.dropoff_time and arriving.dropoff_time
+
+
+def test_a_car_above_the_new_top_floor():
+    building = Building(floors=15, car_count=1, park_beyond=None)
+    car = building.cars[0]
+    car.floor = 13
+    passenger, _ = building.request(13, 15)
+    assert passenger in car.riding
+    building.change_height(9)
+    assert car.floor == 9 and not car.riding and passenger.dropoff_time is not None

@@ -60,7 +60,7 @@ This is the best plan the search found, not a proof that nothing better exists.
 The first run installs FastAPI and Uvicorn into a private `.venv` folder, then the page opens in your browser. Keep the terminal window open while you use it.
 
     pip install -r requirements.txt
-    python -m pytest            # 27 tests, one of them runs 200 random buildings
+    python -m pytest            # 29 tests, one of them runs 200 random buildings
     python benchmark.py         # the first two tables
     python tradeoff.py          # the energy table and the chart on the page
     python best_possible.py     # the last table. Each of these takes a few minutes
@@ -116,7 +116,7 @@ Three rules in `building.py` make up for what a greedy choice cannot see:
 | `POST /requests` | One call in both towers: `{"from_floor": 7, "to_floor": 12}` |
 | `POST /crowds` | A crowd calls at once: `{"kind": "home", "size": 20}`. `kind` is `home` or `lobby`, `size` is 1 to 100 |
 | `PUT /cars/{id}` | Break a car or repair it: `{"in_service": false}` |
-| `PUT /building` | Change the height: `{"floors": 8}`, from 5 to 15. Both towers are rebuilt and start again |
+| `PUT /building` | Change the height: `{"floors": 8}`, from 5 to 15. Floors come off the top, or go on, while everything keeps running |
 | `PUT /settings` | Traffic, speed, pause and energy level (0 saves time, 4 saves energy) |
 | `GET /status` | Everything the page shows, including the height in floors and metres |
 
@@ -152,7 +152,7 @@ After changing `static/` or a Python file, run `python build_demo.py` to update 
 
 - **Cars have a limit, and you can see it.** Without one, sending 100 people proves nothing. Each car holds 8, says FULL, and refuses a call it has no room for.
 - **People leave through the ground floor,** and the counter drops as they do, so you can see when a building is really empty.
-- **The height can change.** A rule tuned for 15 floors should still work in 5, and rebuilding the towers makes that easy to check.
+- **The height can change.** A rule tuned for 15 floors should still work in 5. Press - and the top floor disappears while the cars keep running: people on it move to the new top floor, and anyone going there gets out at the top instead.
 - **The simulation shows, this file explains.** The page has no text about how it works.
 
 ## Limits

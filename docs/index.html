@@ -24,7 +24,7 @@
   <label>Speed <select id="speed"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select></label>
   <button id="pause" type="button">Pause</button></div>
   <div class="set"><label for="energy">Save time</label><input id="energy" type="range" min="0" max="4" step="1" value="0" aria-label="Energy level: left saves time, right saves energy"><label for="energy">Save energy</label></div>
-  <form id="height"><label>Floors <input id="floors" type="number" min="5" max="15" value="15" required></label><button>Rebuild</button><span id="metres"></span></form>
+  <div class="set"><span>Floors</span><button id="lower" type="button" aria-label="Remove the top floor">-</button><output id="floors">15</output><button id="taller" type="button" aria-label="Add a floor on top">+</button><span id="metres"></span></div>
 </div>
 <main>
   <section>
