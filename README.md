@@ -9,7 +9,7 @@ Multi-elevator dispatch simulator that gives each call to the car adding the lea
 **Linux or Mac:** `python3 run.py`
 
 The first run installs FastAPI and Uvicorn into a private `.venv` folder, then the
-control panel opens in your browser. Keep the terminal window open while you use it.
+page opens in your browser. Keep the terminal window open while you use it.
 
     python benchmark.py      # compare with the nearest-car baseline
     python -m pytest         # run the tests (pip install pytest first)
@@ -19,7 +19,7 @@ control panel opens in your browser. Keep the terminal window open while you use
 Push the contents of this folder to GitHub, with `main.py` at the top level.
 
 **Live demo (GitHub Pages):** Settings > Pages > Deploy from a branch > `main` and `/docs`.
-`docs/index.html` is a JavaScript copy of the scheduler, so it needs no server.
+It runs the Python files in the browser, so it needs no server.
 
 **Python API (Render):** New > Blueprint > pick the repository. `render.yaml` holds the settings.
 
@@ -107,20 +107,38 @@ its score is 5 and it gets the call.
 
 | Request | Function | What it does |
 |---|---|---|
-| `POST /requests` | `create_request()` | Call an elevator: `{"from_floor": 7, "to_floor": 12}` |
-| `POST /requests/random?count=10` | `create_random_requests()` | Send random calls at once |
-| `GET /status` | `status()` | Cars, queues, active requests and wait times |
+| `POST /requests` | `create_request()` | Call an elevator in both buildings: `{"from_floor": 7, "to_floor": 12}` |
+| `POST /crowds` | `create_crowd()` | A crowd calls at once: `{"kind": "home", "size": 20}`. `kind` is `home` or `lobby` |
+| `GET /status` | `status()` | Both buildings: cars, queues, people waiting and wait times |
 | `PUT /settings` | `change_settings()` | Traffic, speed and pause |
 
 - `FloorRequest` is a Pydantic model, so text sent instead of a number is rejected with error 422.
+- A crowd must be 1 to 100 people. Any other size is rejected with error 422.
 - A floor outside 1 to 15, or the same floor twice, returns error 400 with the reason.
 - FastAPI writes the interactive docs at `/docs` by itself.
 
 ### The page
 
+The page shows two buildings that get exactly the same calls. One sends the nearest car, the other
+uses this scheduler. People turn red the longer they wait, and ▼ marks the last call. **Last call** shows what this
+scheduler weighed up for each car: the lowest total wins. **Next stops** shows its priority queues.
+
 `static/` is plain HTML, CSS and JavaScript. It makes no scheduling decisions: it only draws what
-`GET /status` returns. The exception is `docs/index.html`, the GitHub Pages demo. It has no
-server, so it carries a JavaScript copy of the same scheduler.
+`GET /status` returns. The bottom of the page lists the
+API requests it has made.
+
+### The hosted demo
+
+`docs/` has no server, so it runs the same Python files inside the browser with
+[Pyodide](https://pyodide.org). `docs/worker.js` hands each request straight to FastAPI in `main.py`,
+which is not changed. While Python loads, or if it cannot load, a JavaScript copy of the scheduler
+stands in. The bar under the buildings always says which one is running.
+
+### Checking the limit of 8 people
+
+Send 100 people home. Each car shows its eight places, says FULL when all are taken, and the page
+shows the fullest car so far. People no car has room for wait until one does.
+`test_crowd_bigger_than_every_car` in `test_elevator.py` checks the same thing.
 
 ## The rules in short
 
@@ -136,13 +154,13 @@ server, so it carries a JavaScript copy of the same scheduler.
 | `scheduler.py` | Cost functions and car choice |
 | `building.py` | All cars, passengers and the clock |
 | `traffic.py` | Random callers, including the morning rush |
-| `benchmark.py` | Compares three schedulers, saves the results for the panel |
+| `benchmark.py` | Compares three schedulers |
 | `main.py` | REST API |
 | `run.py`, `start.bat` | Launcher |
-| `static/` | Control panel page |
-| `docs/index.html` | JavaScript copy for GitHub Pages |
+| `static/` | The page |
+| `docs/` | The hosted demo: the same Python files, run in the browser |
 
-To show a "Code" link at the top, paste your GitHub address into `CODE_URL` in
+To show a README link on the page, paste your GitHub address into `readmeUrl` in
 `static/app.js` and `docs/index.html`.
 
 ## Results

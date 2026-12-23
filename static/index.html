@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elevator Scheduling System</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="sky">
+  <header>
+    <h1>Elevator Scheduling System</h1>
+    <div class="row">
+      <form id="crowd"><label>Send <input id="size" type="number" min="1" max="100" value="20" required> people</label><button class="main" value="home">Home</button><button value="lobby">From the lobby</button></form>
+      <form id="form"><label>One person from <input id="from" type="number" min="1" max="15" value="7" required></label><label>to <input id="to" type="number" min="1" max="15" value="12" required></label><button>Call</button></form>
+    </div>
+    <p id="message" role="status"></p>
+  </header>
+  <div class="street" id="street"></div>
+</div>
+<div class="ground">
+  <span class="people" id="shades"></span>
+  <label>Traffic <select id="traffic"><option value="none">nobody</option><option value="light">quiet</option><option value="normal">normal</option><option value="peak">busy</option><option value="morning rush">morning rush</option></select></label>
+  <label>Speed <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+  <button id="pause">Pause</button>
+  <span id="engine" role="status"></span>
+  <a id="readme" hidden>README</a>
+</div>
+<main>
+  <section>
+    <h2 id="calltitle">Last call</h2>
+    <p id="callresult"></p>
+    <div class="wide"><table class="options"><thead><tr id="optioncars"></tr></thead><tbody id="options"></tbody></table></div>
+  </section>
+  <section>
+    <h2>Next stops</h2>
+    <table class="stops"><thead><tr><th>Car</th><th>Going up</th><th>Going down</th><th>Next round</th></tr></thead><tbody id="stops"></tbody></table>
+  </section>
+  <section>
+    <h2>API <span id="polls"></span></h2>
+    <div class="wide"><table class="log"><thead><tr><th>Request</th><th>Sent</th><th>Status</th><th>Reply</th></tr></thead><tbody id="log"></tbody></table></div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
