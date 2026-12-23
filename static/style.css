@@ -55,3 +55,8 @@ thead th { border: 0; color: var(--quiet); }
   .sign { display: block; } .sign b { font-size: 22px; } .sign span { display: block; text-align: left !important; } .sign .small { font-size: 17px; }
   .desk { justify-content: flex-start; }
 }
+@media (max-height: 740px) and (min-width: 561px) {  /* short windows: keep the buttons in view, above the towers */
+  body { display: flex; flex-direction: column; }
+  header { order: -2; } .desk { order: -1; border-top: 0; border-bottom: 6px solid #6b4030; }
+  main { width: 100%; }
+}

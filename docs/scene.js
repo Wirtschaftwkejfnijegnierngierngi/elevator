@@ -210,7 +210,7 @@ const Scene = (() => {
 
   function resize() {
     const dots = window.devicePixelRatio || 1, wide = canvas.parentElement.clientWidth;
-    const tall = Math.max(560, innerHeight - 176);
+    const tall = Math.max(590, innerHeight - 176);  // never so small that people turn into dots
     scale = Math.max(1, Math.floor(Math.min(wide * dots / 348, tall * dots / 282)));
     width = Math.ceil(wide * dots / scale);
     room = Math.max(66, Math.min(190, Math.floor((width - 30) / 2) - CARS * SHAFT - 2 * WALL));
