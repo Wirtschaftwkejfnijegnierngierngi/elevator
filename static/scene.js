@@ -80,7 +80,7 @@ const Scene = (() => {
     for (let i = 0; i < CARS; i++) {
       const sx = x + WALL + room + i * SHAFT;
       box(sx, top, SHAFT, HEIGHT, "#130d14"); box(sx, top, 1, HEIGHT, "#4a3038");
-      for (let f = 2; f <= floors; f++) box(sx + 1, ground(f) + 1, SHAFT - 1, 1, "#21161f");
+      for (let f = 2; f <= floors; f++) { box(sx, ground(f) + 1, SHAFT, 1, "#6b4e48"); box(sx, ground(f) + 2, SHAFT, 1, "#33232a"); }  // landings to walk on
     }
   }
   function drawRoom(x, base, f) {
