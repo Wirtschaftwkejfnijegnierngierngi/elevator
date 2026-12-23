@@ -3,7 +3,7 @@
 
 const FLOORS = 15, CARS = 6, CAPACITY = 8, LOBBY = 1;
 const DOOR_TIME = 2, PEOPLE_PER_SECOND = 2, START_TIME = 1;
-const RIDE_WEIGHT = 0.1, SWAP_GAIN = 5, RECENT_CALLS = 30, BUSY_SHARE = 0.5;
+const RIDE_WEIGHT = 0.1, SWAP_GAIN = 5, RECENT_CALLS = 30, BUSY_SHARE = 0.5, FLOOR_HEIGHT = 3;
 const UP = 1, DOWN = -1, IDLE = 0;
 
 // ---------- priority queue: smallest number comes out first ----------
@@ -192,9 +192,9 @@ function chooseCar(cars, costs) {
 
 // ---------- building.py ----------
 class Building {
-  constructor({costFunction = leastAddedTime, swaps = true, parking = true} = {}) {
-    Object.assign(this, {costFunction, swaps, parking, time: 0, passengers: [], unassigned: [], recent: [], fullest: 0, swapCount: 0, nextCheck: 0, cars: []});
-    for (let i = 0; i < CARS; i++) this.cars.push(new Elevator(i + 1, 1 + Math.floor(i * (FLOORS - 1) / (CARS - 1))));
+  constructor({costFunction = leastAddedTime, swaps = true, parking = true, floors = FLOORS} = {}) {
+    Object.assign(this, {floors, costFunction, swaps, parking, time: 0, passengers: [], unassigned: [], recent: [], fullest: 0, swapCount: 0, nextCheck: 0, cars: []});
+    for (let i = 0; i < CARS; i++) this.cars.push(new Elevator(i + 1, 1 + Math.floor(i * (floors - 1) / (CARS - 1))));
   }
   request(from, to) {
     const passenger = {id: this.passengers.length + 1, from, to, requestTime: this.time, pickupTime: null, dropoffTime: null, car: null, estimate: null};
@@ -252,7 +252,7 @@ class Building {
   parkIdleCars() {
     let busyFloor = null;
     if (this.recent.length === RECENT_CALLS) {
-      for (let f = 1; f <= FLOORS; f++) {
+      for (let f = 1; f <= this.floors; f++) {
         if (busyFloor === null && this.recent.filter(x => x === f).length >= BUSY_SHARE * RECENT_CALLS) busyFloor = f;
       }
     }
@@ -263,6 +263,9 @@ class Building {
     if (car.inService) for (const passenger of car.breakDown(this.time)) this.findCarFor(passenger);
   }
   repairCar(id) { this.cars[id - 1].inService = true; }
+  height() { return this.floors * FLOOR_HEIGHT; }
+  peopleInside() { return this.unassigned.length + sum(this.cars.map(c => c.waiting.length + c.riding.length)); }
+  peopleGone() { return this.passengers.filter(p => p.to === LOBBY && p.dropoffTime !== null).length; }
   isBusy() { return this.unassigned.length > 0 || this.cars.some(c => c.waiting.length || c.riding.length); }
   waitTimes() { return this.passengers.filter(p => p.pickupTime !== null).map(p => p.pickupTime - p.requestTime); }
   tripTimes() { return this.passengers.filter(p => p.dropoffTime !== null).map(p => p.dropoffTime - p.requestTime); }
@@ -271,10 +274,10 @@ class Building {
 
 // ---------- traffic.py ----------
 const TRAFFIC = {none: 0, light: 0.05, normal: 0.15, peak: 0.4, "morning rush": 0.4};
-function randomTrip(kind) {
-  if (kind === "morning rush" && Math.random() < 0.85) return [LOBBY, 2 + Math.floor(Math.random() * (FLOORS - 1))];
-  const from = 1 + Math.floor(Math.random() * FLOORS);
-  let to = 1 + Math.floor(Math.random() * (FLOORS - 1));
+function randomTrip(kind, floors = FLOORS) {
+  if (kind === "morning rush" && Math.random() < 0.85) return [LOBBY, 2 + Math.floor(Math.random() * (floors - 1))];
+  const from = 1 + Math.floor(Math.random() * floors);
+  let to = 1 + Math.floor(Math.random() * (floors - 1));
   if (to >= from) to++;
   return [from, to];
 }

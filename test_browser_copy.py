@@ -14,8 +14,8 @@ from traffic import make_traffic
 ENGINE = Path(__file__).parent / "static" / "engine.js"
 RUN_IN_NODE = """
 const {Building, nearestCar} = require(process.argv[1]);
-const {events, simple} = JSON.parse(require("fs").readFileSync(0));
-const b = new Building(simple ? {costFunction: nearestCar, swaps: false, parking: false} : {});
+const {events, simple, floors} = JSON.parse(require("fs").readFileSync(0));
+const b = new Building(simple ? {costFunction: nearestCar, swaps: false, parking: false, floors} : {floors});
 for (let i = 0; i < events.length || b.isBusy();) {
   while (i < events.length && events[i][0] === b.time) {
     const [, kind, x, y] = events[i++];
@@ -27,9 +27,9 @@ console.log(JSON.stringify([b.waitTimes(), b.tripTimes(), b.cars.map(c => c.floo
 """
 
 
-def make_events(kind, seed):
+def make_events(kind, seed, floors):
     """Random calls, plus three cars that break down and are repaired later."""
-    events = [[t, "call", a, b] for t, a, b in make_traffic(kind, 600, seed)]
+    events = [[t, "call", a, b] for t, a, b in make_traffic(kind, 600, seed) if max(a, b) <= floors]
     rng = random.Random(seed)
     for car in rng.sample(range(1, 7), 3):
         start = rng.randint(50, 300)
@@ -37,9 +37,9 @@ def make_events(kind, seed):
     return sorted(events, key=lambda event: event[0])
 
 
-def run_in_python(events, simple):
+def run_in_python(events, simple, floors):
     options = {"cost_function": nearest_car, "swaps": False, "parking": False} if simple else {}
-    building = Building(**options)
+    building = Building(floors, **options)
     i = 0
     while i < len(events) or building.is_busy():
         while i < len(events) and events[i][0] == building.time:
@@ -60,14 +60,14 @@ def run_in_python(events, simple):
 @pytest.mark.parametrize("simple", [True, False])
 @pytest.mark.parametrize("kind", ["light", "normal", "peak", "morning rush"])
 def test_both_copies_give_the_same_result(kind, simple):
-    for seed in range(5):
-        events = make_events(kind, seed)
+    for seed, floors in [(0, 15), (1, 15), (2, 15), (3, 8), (4, 8)]:
+        events = make_events(kind, seed, floors)
         reply = subprocess.run(
             ["node", "-e", RUN_IN_NODE, str(ENGINE)],
-            input=json.dumps({"events": events, "simple": simple}),
+            input=json.dumps({"events": events, "simple": simple, "floors": floors}),
             capture_output=True, text=True, check=True,
         )
-        assert json.loads(reply.stdout) == run_in_python(events, simple)
+        assert json.loads(reply.stdout) == run_in_python(events, simple, floors)
 
 
 def test_demo_is_up_to_date():

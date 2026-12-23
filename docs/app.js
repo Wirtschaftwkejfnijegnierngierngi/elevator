@@ -27,22 +27,22 @@ for (let i = 1; i <= 6; i++) {
 function drawSigns(buildings) {
   for (const key in signs) {
     const b = buildings[key], n = b.waiting.length;
-    signs[key].waiting.textContent = `${n} waiting`;
+    signs[key].waiting.textContent = `${n} waiting, ${b.inside} inside`;
     signs[key].average.textContent = `average wait ${Number(b.average).toFixed(1)} s`;
     signs[key].load.textContent = b.no_place ? `${b.no_place} with no car` : `fullest ${b.fullest} of ${b.capacity}`;
   }
 }
 
-function crowdMessage({buildings: {nearest, ours}, crowd: {size}}) {
-  const done = b => b.crowd.picked_up === size;
-  if (!done(nearest) || !done(ours)) {
-    const part = (key, b) => `${TITLES[key]} ${done(b) ? `done in ${b.crowd.slowest} s` : `${b.crowd.picked_up} of ${size}`}`;
-    return `Picked up: ${part("nearest", nearest)}, ${part("ours", ours)}`;
+function crowdMessage({buildings: {nearest, ours}, crowd: {kind, size}}) {
+  const home = kind === "home", a = nearest.crowd, b = ours.crowd;
+  if (a.left || b.left) {
+    const part = (key, c) => `${TITLES[key]} ${c.left ? c.left : `none after ${c.seconds} s`}`;
+    return `${home ? "Still inside" : "Still on the way up"}: ${part("nearest", a)}, ${part("ours", b)}`;
   }
-  const a = nearest.crowd.slowest, b = ours.crowd.slowest;
-  if (a === b) return `A tie: all ${size} picked up in ${a} s`;
-  const [first, second] = b < a ? ["ours", "nearest"] : ["nearest", "ours"];
-  return `${TITLES[first]} picked up all ${size} in ${Math.min(a, b)} s. ${TITLES[second]} took ${Math.max(a, b)} s`;
+  const done = home ? `got all ${size} out` : `took all ${size} up`;
+  if (a.seconds === b.seconds) return `A tie: both ${done} in ${a.seconds} s`;
+  const [first, second] = b.seconds < a.seconds ? ["ours", "nearest"] : ["nearest", "ours"];
+  return `${TITLES[first]} ${done} in ${Math.min(a.seconds, b.seconds)} s. ${TITLES[second]} needed ${Math.max(a.seconds, b.seconds)} s`;
 }
 
 function drawCall({from_floor, to_floor, nearest, ours}) {
@@ -68,10 +68,16 @@ function drawCall({from_floor, to_floor, nearest, ours}) {
 let latest;
 function draw(status) {
   latest = status;
-  const {settings, buildings, crowd, call} = status;
-  Scene.update(buildings, call && call.id, settings.paused ? 0 : settings.speed);
+  const {settings, buildings, crowd, call, height} = status;
+  Scene.update(buildings, call && call.id, settings.paused ? 0 : settings.speed, height.floors);
   drawSigns(buildings);
-  if (crowd) $("message").textContent = crowdMessage(status);
+  $("message").textContent = crowd ? crowdMessage(status) : "";
+  $("metres").textContent = `${height.metres} m tall`;
+  if (document.activeElement !== $("floors")) $("floors").value = height.floors;
+  for (const id of ["from", "to"]) {
+    $(id).max = height.floors;
+    if (Number($(id).value) > height.floors) $(id).value = id === "to" ? height.floors : 1;
+  }
   if (call) drawCall(call);
   buildings.ours.cars.forEach((car, i) => breakers[i].setAttribute("aria-pressed", !car.in_service));
 
@@ -84,7 +90,7 @@ function draw(status) {
   for (const key in TITLES) {
     const row = add($("sofar"), "tr"), b = buildings[key];
     add(row, "th", "", TITLES[key]);
-    for (const cell of [Number(b.average).toFixed(1) + " s", Number(b.travel).toFixed(1), b.swaps]) add(row, "td", "", cell);
+    for (const cell of [Number(b.average).toFixed(1) + " s", Number(b.travel).toFixed(1), b.swaps, b.gone]) add(row, "td", "", cell);
   }
   $("pause").textContent = settings.paused ? "Resume" : "Pause";
   if (document.activeElement !== $("traffic")) $("traffic").value = settings.traffic;
@@ -134,6 +140,11 @@ $("one").onsubmit = e => {
   $("to").setCustomValidity(same ? "Choose a different floor" : "");
   if (same) return $("to").reportValidity();
   send("POST", "/requests", {from_floor: Number($("from").value), to_floor: Number($("to").value)});
+};
+$("height").onsubmit = e => {
+  e.preventDefault();
+  $("floors").blur();
+  send("PUT", "/building", {floors: Number($("floors").value)});
 };
 $("from").oninput = $("to").oninput = () => $("to").setCustomValidity("");
 $("traffic").onchange = $("speed").onchange = () => saveSettings(latest.settings.paused);

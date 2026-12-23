@@ -2,8 +2,8 @@
 // which the browser then enlarges without smoothing.
 
 const Scene = (() => {
-  const FLOOR = 15, LOBBY = 24, SHAFT = 14, WALL = 3, FLOORS = 15, CARS = 6;
-  const HEIGHT = 14 * FLOOR + LOBBY, ROOF = 8, STREET = 10;
+  const FLOOR = 15, LOBBY = 24, SHAFT = 14, WALL = 3, TALLEST = 15, CARS = 6;
+  const ROOF = 8, STREET = 10;
   const PATIENCE = 15;  // seconds before somebody gets annoyed
 
   const SKY = ["#1a1020", "#22132a", "#301932", "#452138", "#60303d", "#7d413f", "#9a5842"];
@@ -21,6 +21,7 @@ const Scene = (() => {
   const canvas = document.getElementById("canvas"), view = canvas.getContext("2d");
   const backdrop = document.createElement("canvas");
   const towers = {};
+  let floors = TALLEST;  // a lower building leaves more sky above it
   let paint = view, scale = 2, width = 0, height = 0, room = 70, sky = 30, speed = 1, onCar = () => {};
 
   const box = (x, y, w, h, colour) => { paint.fillStyle = colour; paint.fillRect(Math.round(x), Math.round(y), w, h); };
@@ -34,6 +35,8 @@ const Scene = (() => {
   }
   // y of the ground people stand on. Works between floors too, for moving cars.
   const ground = floor => sky + ROOF + (floor >= 2 ? (16 - floor) * FLOOR : 14 * FLOOR + (2 - floor) * LOBBY) - 1;
+
+  const towerTop = () => ground(floors) - (FLOOR - 1);
 
   // ---------- things that never move ----------
   function drawBackdrop() {
@@ -57,13 +60,13 @@ const Scene = (() => {
     paint = view;
   }
   function drawTower(x) {
-    const top = sky + ROOF, inside = room + CARS * SHAFT, w = inside + 2 * WALL;
+    const top = towerTop(), HEIGHT = ground(1) + 1 - top, inside = room + CARS * SHAFT, w = inside + 2 * WALL;
     box(x - 2, top - 3, w + 4, 3, "#8f4e42"); box(x - 2, top - 3, w + 4, 1, "#b87058");
     box(x + 8, top - 8, 12, 5, "#4a2e30"); box(x + 10, top - 10, 8, 2, "#6b4540");           // water tank
     box(x + w - 14, top - 9, 1, 6, "#8a6b5e"); box(x + w - 17, top - 8, 7, 1, "#8a6b5e");    // aerial
     box(x, top, w, HEIGHT, "#6e3a35");
     for (let y = top; y < top + HEIGHT; y += 3) for (const side of [x, x + w - WALL]) box(side + (y / 3 % 2 | 0), y, 2, 1, "#8f4e42");
-    for (let f = 1; f <= FLOORS; f++) {
+    for (let f = 1; f <= floors; f++) {
       const base = ground(f), h = (f === 1 ? LOBBY : FLOOR) - 1, left = x + WALL;
       box(left, base - h + 1, room, h, f === 1 ? "#5a4636" : pick(WALLS, f * 3));
       box(left, base - h + 1, room, 1, "#00000033");
@@ -77,7 +80,7 @@ const Scene = (() => {
     for (let i = 0; i < CARS; i++) {
       const sx = x + WALL + room + i * SHAFT;
       box(sx, top, SHAFT, HEIGHT, "#130d14"); box(sx, top, 1, HEIGHT, "#4a3038");
-      for (let f = 2; f <= FLOORS; f++) box(sx + 1, ground(f) + 1, SHAFT - 1, 1, "#21161f");
+      for (let f = 2; f <= floors; f++) box(sx + 1, ground(f) + 1, SHAFT - 1, 1, "#21161f");
     }
   }
   function drawRoom(x, base, f) {
@@ -116,7 +119,7 @@ const Scene = (() => {
   }
   function movePeople(tower, seconds) {
     for (const [id, p] of tower.people) {
-      const reach = seconds * 34 * speed;
+      const reach = seconds * (p.floor === 1 ? 34 + room / 3 : 34) * speed;  // nobody dawdles in the lobby
       p.x = Math.abs(p.target - p.x) <= reach ? p.target : p.x + Math.sign(p.target - p.x) * reach;
       if (p.x === p.target && p.state !== "queue") tower.people.delete(id);  // got in, or went home
     }
@@ -124,14 +127,14 @@ const Scene = (() => {
   function updatePeople(tower, info, first) {
     const waiting = new Set(), nowRiding = new Map();
     info.cars.forEach((car, i) => car.riders.forEach(id => nowRiding.set(id, i)));
-    for (let f = 1; f <= FLOORS; f++) {
+    for (let f = 1; f <= floors; f++) {
       const queue = info.waiting.filter(p => p.floor === f), gap = Math.min(6, (room - 18) / queue.length);
       queue.forEach((p, i) => {
         waiting.add(p.id);
         const target = Math.round(room - 6 - i * gap);
         let person = tower.people.get(p.id);
         if (!person || person.state !== "queue") {
-          const cameFrom = tower.riding.has(p.id) ? room + tower.riding.get(p.id) * SHAFT + 5 : first ? target : Math.max(4, target - 50);
+          const cameFrom = tower.riding.has(p.id) ? room + tower.riding.get(p.id) * SHAFT + 5 : first ? target : f === 1 ? 2 : Math.max(4, target - 50);  // the lobby fills from the street
           person = {id: p.id, x: cameFrom, state: "queue"};
           tower.people.set(p.id, person);
         }
@@ -144,7 +147,7 @@ const Scene = (() => {
       else tower.people.delete(id);
     }
     for (const [id, i] of tower.riding) {  // was in a car, now is not: walks off home
-      if (!nowRiding.has(id) && !waiting.has(id)) tower.people.set(id, {id, x: room + i * SHAFT + 5, target: Math.max(2, room - 60), floor: info.cars[i].floor, state: "leaving", waited: 0});
+      if (!nowRiding.has(id) && !waiting.has(id)) tower.people.set(id, {id, x: room + i * SHAFT + 5, target: info.cars[i].floor === 1 ? -2 : Math.max(2, room - 60), floor: info.cars[i].floor, state: "leaving", waited: 0});
     }
     tower.riding = nowRiding;
   }
@@ -152,7 +155,7 @@ const Scene = (() => {
   // ---------- cars ----------
   function drawCar(tower, car, i, now, yours) {
     const x = tower.x + WALL + room + i * SHAFT + 1, base = ground(car.at), top = base - 12, w = SHAFT - 2;
-    box(x + 5, sky + ROOF, 1, Math.max(0, top - sky - ROOF), "#6b5a5e");
+    box(x + 5, towerTop(), 1, Math.max(0, top - towerTop()), "#6b5a5e");
     box(x, top, w, 13, car.in_service ? "#b98b3c" : "#4a4046");
     box(x + 1, top + 1, w - 2, 11, car.in_service ? "#ffe2a0" : "#1c1418");
     car.riders.forEach((id, k) => {  // eight places: four in front, four behind
@@ -165,10 +168,18 @@ const Scene = (() => {
       for (let k = 0; k < 8; k++) { box(x + 2 + k, top + 2 + k, 1, 1, "#8a6b5e"); box(x + 9 - k, top + 2 + k, 1, 1, "#8a6b5e"); }
       if (Math.floor(now / 400) % 2) box(x + 4, top - 2, 4, 2, RED);
     }
-    if (car.riders.length === 8) write("FULL", x - 1, car.at > 14.5 ? base + 3 : top - 6, "#f3e3c8");
+    if (car.riders.length === 8) write("FULL", x - 1, car.at > floors - 0.5 ? base + 3 : top - 6, "#f3e3c8");
     if (yours && car.riders.includes(yours)) marker(x + 5, top - 3);
   }
   const marker = (x, y) => { box(x - 1, y - 2, 5, 1, "#fff"); box(x, y - 1, 3, 1, "#fff"); box(x + 1, y, 1, 1, "#fff"); };
+
+  // The street door swings open when somebody is at it
+  function drawDoor(tower) {
+    const open = [...tower.people.values()].some(p => p.floor === 1 && p.x < 9 && p.x !== p.target);
+    const x = tower.x + WALL + 1, base = ground(1);
+    box(x, base - 13, open ? 4 : 2, 14, open ? "#ffe2a0" : "#8a5a38");
+    if (open) box(x + 3, base - 13, 1, 14, "#8a5a38");
+  }
 
   // ---------- the loop ----------
   let last = 0;
@@ -187,6 +198,7 @@ const Scene = (() => {
         drawCar(tower, car, i, now, tower.yours);
       });
       movePeople(tower, seconds);
+      drawDoor(tower);
       for (const p of tower.people.values()) {
         const x = tower.x + WALL + Math.round(p.x);
         drawPerson(p, x, ground(p.floor), now);
@@ -203,7 +215,7 @@ const Scene = (() => {
     width = Math.ceil(wide * dots / scale);
     room = Math.max(66, Math.min(190, Math.floor((width - 30) / 2) - CARS * SHAFT - 2 * WALL));
     sky = Math.ceil((innerWidth <= 560 ? 92 : 56) * dots / scale);
-    height = sky + ROOF + HEIGHT + STREET;
+    height = sky + ROOF + (TALLEST - 1) * FLOOR + LOBBY + STREET;
     for (const c of [canvas, backdrop]) { c.width = width; c.height = height; }
     canvas.style.width = width * scale / dots + "px";
     canvas.style.height = height * scale / dots + "px";
@@ -236,8 +248,13 @@ const Scene = (() => {
 
   return {
     onCarClick(action) { onCar = action; },
-    update(buildings, yours, newSpeed) {
+    update(buildings, yours, newSpeed, newFloors) {
       speed = newSpeed;
+      if (newFloors !== floors) {
+        floors = newFloors;
+        for (const key in towers) { towers[key].cars = null; towers[key].riding.clear(); }
+        resize();
+      }
       for (const key in towers) {
         const tower = towers[key], first = !tower.cars || tower.redrawn;
         tower.redrawn = false;

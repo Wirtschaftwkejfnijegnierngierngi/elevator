@@ -16,7 +16,7 @@ function request(method, path, body) {
 }
 
 // ---------- the stand-in: does what the Simulation class in main.py does ----------
-const buildings = {nearest: new Building({costFunction: nearestCar, swaps: false, parking: false}), ours: new Building()};
+let buildings, floors = FLOORS;
 let settings = {traffic: "peak", speed: 1, paused: false}, followed = null, crowd = null, beat = 0;
 
 function addCall(from, to) {
@@ -30,7 +30,7 @@ function addCall(from, to) {
   return result;
 }
 function tick() {
-  if (Math.random() < TRAFFIC[settings.traffic]) addCall(...randomTrip(settings.traffic));
+  if (Math.random() < TRAFFIC[settings.traffic]) addCall(...randomTrip(settings.traffic, floors));
   for (const name in buildings) buildings[name].step();
 }
 const waited = (building, p) => (p.pickupTime ?? building.time) - p.requestTime;
@@ -44,8 +44,8 @@ function buildingInfo(building) {
     })),
     waiting: waiting.map(p => ({id: p.id, floor: p.from, waited: waited(building, p)})),
     average: waits.length ? sum(waits) / waits.length : 0, travel: building.floorsPerPerson(), capacity: CAPACITY,
-    fullest: building.fullest, swaps: building.swapCount, no_place: building.unassigned.length,
-    crowd: group && {picked_up: group.filter(p => p.pickupTime !== null).length, slowest: Math.max(...group.map(p => waited(building, p)))},
+    fullest: building.fullest, swaps: building.swapCount, no_place: building.unassigned.length, inside: building.peopleInside(), gone: building.peopleGone(),
+    crowd: group && {left: group.filter(p => p.dropoffTime === null).length, seconds: Math.max(...group.map(p => (p.dropoffTime ?? building.time) - p.requestTime))},
   };
 }
 function getStatus() {
@@ -55,17 +55,18 @@ function getStatus() {
     info[name] = buildingInfo(buildings[name]);
     call[name] = {...followed[name], now: p.car, waited: p.pickupTime === null ? null : waited(buildings[name], p)};
   }
-  return {settings, crowd, call, buildings: info};
+  return {settings, height: {floors, metres: buildings.ours.height()}, crowd, call, buildings: info};
 }
 function standIn(method, path, body) {
   let status = method === "POST" ? 201 : 200, reply = null;
   if (path === "/status") reply = getStatus();
   if (path === "/settings") reply = settings = body;
+  if (path === "/building") { build(body.floors); reply = {floors, metres: buildings.ours.height()}; }
   if (path === "/requests") reply = followed = addCall(body.from_floor, body.to_floor);
   if (path === "/crowds") {
     reply = crowd = {kind: body.kind, size: body.size, first_id: buildings.ours.passengers.length + 1};
     for (let i = 0; i < body.size; i++) {
-      const floor = 2 + Math.floor(Math.random() * (FLOORS - 1));
+      const floor = 2 + Math.floor(Math.random() * (floors - 1));
       if (body.kind === "home") addCall(floor, LOBBY); else addCall(LOBBY, floor);
     }
   }
@@ -76,8 +77,14 @@ function standIn(method, path, body) {
   }
   return {status, body: JSON.stringify(reply)};
 }
-for (let i = 0; i < 300; i++) tick();
-followed = addCall(...randomTrip("peak"));
+function build(newFloors) {
+  floors = newFloors;
+  buildings = {nearest: new Building({costFunction: nearestCar, swaps: false, parking: false, floors}), ours: new Building({floors})};
+  crowd = null;
+  for (let i = 0; i < 300; i++) tick();
+  followed = addCall(...randomTrip("peak", floors));
+}
+build(FLOORS);
 const clock = setInterval(() => { if (++beat % (4 / settings.speed) === 0 && !settings.paused) tick(); }, 250);
 
 // ---------- moving over to Python ----------
@@ -104,12 +111,13 @@ async function startPython() {
 }
 function switchToPython(worker, version) {
   // Not in the middle of somebody's race or breakdown
-  const busy = Object.values(buildings).some(b => b.cars.some(c => !c.inService) || (crowd && buildingInfo(b).crowd.picked_up < crowd.size));
+  const busy = Object.values(buildings).some(b => b.cars.some(c => !c.inService) || (crowd && buildingInfo(b).crowd.left));
   if (busy) return setTimeout(switchToPython, 500, worker, version);
   clearInterval(clock);
   python = worker;
   document.getElementById("message").textContent = "";
   engineName.textContent = version;
   request("PUT", "/settings", settings);
+  if (floors !== FLOORS) request("PUT", "/building", {floors});
 }
 startPython();

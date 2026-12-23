@@ -18,6 +18,7 @@ from traffic import TRAFFIC, random_trip
 
 STATIC = Path(__file__).parent / "static"
 CROWD_LIMIT = 100
+LOWEST, TALLEST = 5, 15   # floors a building can have
 WARM_UP = 300        # seconds simulated before a visitor sees the page
 MAX_VISITORS = 40    # the visitor who has been away longest is dropped first
 AWAY_AFTER = 60      # stop the clock for visitors who have not asked for this many seconds
@@ -39,6 +40,10 @@ class Settings(BaseModel):
     paused: bool
 
 
+class Height(BaseModel):
+    floors: int = Field(ge=LOWEST, le=TALLEST)
+
+
 class CarService(BaseModel):
     in_service: bool
 
@@ -46,12 +51,13 @@ class CarService(BaseModel):
 class Simulation:
     """One visitor's own pair of buildings. Both always get exactly the same calls."""
 
-    def __init__(self):
+    def __init__(self, floors=TALLEST, settings=None):
+        self.floors = floors
         self.buildings = {
-            "nearest": Building(cost_function=nearest_car, swaps=False, parking=False),
-            "ours": Building(),
+            "nearest": Building(floors, cost_function=nearest_car, swaps=False, parking=False),
+            "ours": Building(floors),
         }
-        self.settings = Settings(traffic="peak", speed=1, paused=False)
+        self.settings = settings or Settings(traffic="peak", speed=1, paused=False)
         self.followed = None  # the call explained on the page
         self.crowd = None     # the latest group of people sent together
         self.last_seen = time.monotonic()
@@ -62,7 +68,7 @@ class Simulation:
     def tick(self):
         """One simulated second."""
         if random.random() < TRAFFIC[self.settings.traffic]:
-            self.add_call(*random_trip(self.settings.traffic))
+            self.add_call(*random_trip(self.settings.traffic, floors=self.floors))
         for building in self.buildings.values():
             building.step()
 
@@ -86,12 +92,12 @@ class Simulation:
         return result
 
     def follow_random_call(self):
-        self.followed = self.add_call(*random_trip("peak"))
+        self.followed = self.add_call(*random_trip("peak", floors=self.floors))
 
     def add_crowd(self, kind, size):
         first_id = len(self.buildings["ours"].passengers) + 1
         for _ in range(size):
-            floor = random.randint(2, 15)
+            floor = random.randint(2, self.floors)
             if kind == "home":
                 self.add_call(floor, 1)
             else:
@@ -113,6 +119,7 @@ class Simulation:
                 }
         return {
             "settings": self.settings.model_dump(),
+            "height": {"floors": self.floors, "metres": self.buildings["ours"].height()},
             "crowd": self.crowd,
             "call": call,
             "buildings": {name: self.building_info(b) for name, b in self.buildings.items()},
@@ -146,16 +153,19 @@ class Simulation:
             "fullest": building.fullest,
             "swaps": building.swap_count,
             "no_place": len(building.unassigned),
+            "inside": building.people_inside(),
+            "gone": building.people_gone(),
             "crowd": self.crowd_progress(building) if self.crowd else None,
         }
 
     def crowd_progress(self, building):
-        """How many of the crowd are in a car, and how long the last one waited."""
+        """How many of the crowd have not arrived yet, and how long the last one took."""
         first = self.crowd["first_id"] - 1
         people = building.passengers[first:first + self.crowd["size"]]
         return {
-            "picked_up": sum(p.pickup_time is not None for p in people),
-            "slowest": max(waited(building, p) for p in people),
+            "left": sum(p.dropoff_time is None for p in people),
+            "seconds": max((building.time if p.dropoff_time is None else p.dropoff_time) - p.request_time
+                           for p in people),
         }
 
 
@@ -238,6 +248,14 @@ async def change_car(car_id: int, body: CarService, visitor: str = Visitor):
         else:
             building.break_car(car_id)
     return {"car": car_id, "in_service": body.in_service}
+
+
+@app.put("/building")
+async def change_height(body: Height, visitor: str = Visitor):
+    """Make both buildings lower or taller. They start again with nobody inside from before."""
+    old = simulation_for(visitor)
+    simulations[visitor] = Simulation(body.floors, old.settings)
+    return {"floors": body.floors, "metres": simulations[visitor].buildings["ours"].height()}
 
 
 @app.put("/settings")

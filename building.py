@@ -6,6 +6,7 @@ from scheduler import choose_car, least_added_time, try_call
 
 SWAP_GAIN = 5       # only move a caller to another car if it saves at least this many seconds
 RECENT_CALLS = 30   # how many calls the parking rule looks back at
+FLOOR_HEIGHT = 3    # metres
 BUSY_SHARE = 0.5    # a floor is "busy" when this share of recent calls start there
 
 
@@ -129,6 +130,18 @@ class Building:
         self.cars[car_id - 1].in_service = True
 
     # ---------- measuring ----------
+
+    def height(self):
+        """Height of the building in metres."""
+        return self.floors * FLOOR_HEIGHT
+
+    def people_inside(self):
+        """Everyone still waiting or riding. It drops each time somebody gets out."""
+        return len(self.unassigned) + sum(len(car.waiting) + len(car.riding) for car in self.cars)
+
+    def people_gone(self):
+        """Everyone who got out on the ground floor and left by the street door."""
+        return sum(p.to_floor == 1 and p.dropoff_time is not None for p in self.passengers)
 
     def is_busy(self):
         if self.unassigned:

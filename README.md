@@ -4,7 +4,7 @@ Multi-elevator dispatch simulator that gives each call to the car adding the lea
 
 ![Two pixel-art towers with six elevators each. The left one always sends the nearest car, the right one uses this scheduler.](screenshot.png)
 
-Both towers get exactly the same calls. The left one sends the nearest car. The right one uses this scheduler. Anyone with a red mark has waited 15 seconds or more, and the white arrow is the last call.
+Both towers get exactly the same calls. The left one sends the nearest car. The right one uses this scheduler. Anyone with a red mark has waited 15 seconds or more, and the white arrow is the last call. "Inside" counts everyone still waiting or riding. It drops as people get out, and those on the ground floor walk out through the street door.
 
 ## Results
 
@@ -45,7 +45,7 @@ This is the best plan the search found, not a proof that nothing better exists.
 The first run installs FastAPI and Uvicorn into a private `.venv` folder, then the page opens in your browser. Keep the terminal window open while you use it.
 
     pip install -r requirements.txt
-    python -m pytest            # 28 tests
+    python -m pytest            # 30 tests
     python benchmark.py         # the first two tables, about 5 minutes
     python best_possible.py     # the last table, about 5 minutes
 
@@ -99,8 +99,9 @@ Three rules in `building.py` make up for what a greedy choice cannot see:
 | `POST /requests` | One call in both towers: `{"from_floor": 7, "to_floor": 12}` |
 | `POST /crowds` | A crowd calls at once: `{"kind": "home", "size": 20}`. `kind` is `home` or `lobby`, `size` is 1 to 100 |
 | `PUT /cars/{id}` | Break a car or repair it: `{"in_service": false}` |
+| `PUT /building` | Change the height: `{"floors": 8}`, from 5 to 15. Both towers are rebuilt and start again |
 | `PUT /settings` | Traffic, speed and pause |
-| `GET /status` | Everything the page shows |
+| `GET /status` | Everything the page shows, including the height in floors and metres |
 
 - Wrong input gets error 400 or 422 with the reason. FastAPI writes the interactive docs at `/docs`.
 - The page sends a random `X-Visitor` header, so every visitor has their own pair of towers.
@@ -133,6 +134,7 @@ After changing `static/` or a Python file, run `python build_demo.py` to update 
 
 - Callers enter their destination before boarding, as in destination-dispatch lifts.
 - Moving a caller to another car assumes the building can tell them, for example on a screen.
+- Each floor counts as 3 metres. The results above are for 15 floors.
 - Energy is measured as floors travelled, not in kilowatt hours.
 - Every person takes the same time to walk in, and nobody holds the door.
 

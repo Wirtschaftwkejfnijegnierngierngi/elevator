@@ -23,6 +23,7 @@
   <div class="set"><label>Traffic <select id="traffic"><option value="none">nobody</option><option value="light">quiet</option><option value="normal">normal</option><option value="peak">busy</option><option value="morning rush">morning rush</option></select></label>
   <label>Speed <select id="speed"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select></label>
   <button id="pause" type="button">Pause</button></div>
+  <form id="height"><label>Floors <input id="floors" type="number" min="5" max="15" value="15" required></label><button>Rebuild</button><span id="metres"></span></form>
 </div>
 <main>
   <section>
@@ -32,7 +33,7 @@
   </section>
   <section>
     <h2>So far</h2>
-    <table class="sofar"><thead><tr><th></th><th>Average wait</th><th>Floors travelled per person</th><th>Callers moved to a better car</th></tr></thead><tbody id="sofar"></tbody></table>
+    <table class="sofar"><thead><tr><th></th><th>Average wait</th><th>Floors travelled per person</th><th>Moved to a better car</th><th>Left the building</th></tr></thead><tbody id="sofar"></tbody></table>
   </section>
   <section>
     <h2>Next stops</h2>

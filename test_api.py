@@ -40,6 +40,17 @@ def test_break_and_repair_a_car(client):
     assert client.put("/cars/7", json={"in_service": False}).status_code == 404
 
 
+def test_check_and_change_the_height(client):
+    assert client.get("/status").json()["height"] == {"floors": 15, "metres": 45}
+    assert client.put("/building", json={"floors": 8}).json() == {"floors": 8, "metres": 24}
+    assert client.get("/status").json()["height"]["floors"] == 8
+    assert client.post("/requests", json={"from_floor": 9, "to_floor": 1}).status_code == 400
+    assert client.post("/requests", json={"from_floor": 8, "to_floor": 1}).status_code == 201
+    for floors in [4, 16]:
+        assert client.put("/building", json={"floors": floors}).status_code == 422
+    client.put("/building", json={"floors": 15})
+
+
 def test_visitors_do_not_share_a_building(client):
     paused = {"traffic": "none", "speed": 1, "paused": True}
     client.put("/settings", json=paused, headers={"X-Visitor": "anna"})

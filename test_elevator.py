@@ -158,6 +158,20 @@ def test_crowd_bigger_than_every_car():
     assert building.fullest == CAPACITY  # the limit was reached and never passed
 
 
+def test_counter_drops_as_people_leave():
+    building = Building()
+    for floor in range(2, 12):
+        building.request(floor, 1)       # ten people going home
+    assert building.people_inside() == 10
+    previous = 10
+    while building.is_busy():
+        building.step()
+        assert building.people_inside() + building.people_gone() == 10
+        assert building.people_inside() <= previous
+        previous = building.people_inside()
+    assert building.people_inside() == 0 and building.people_gone() == 10
+
+
 def test_bad_requests_are_rejected():
     building = Building()
     for bad in [(0, 5), (3, 16), (4, 4)]:

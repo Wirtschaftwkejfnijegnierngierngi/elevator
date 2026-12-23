@@ -8,11 +8,11 @@ LOBBY = 1
 TRAFFIC = {"none": 0, "light": 0.05, "normal": 0.15, "peak": 0.40, "morning rush": 0.40}
 
 
-def random_trip(kind, rng=random):
+def random_trip(kind, rng=random, floors=FLOORS):
     """In the morning rush, 85 of 100 people start at the lobby."""
     if kind == "morning rush" and rng.random() < 0.85:
-        return LOBBY, rng.randint(LOBBY + 1, FLOORS)
-    from_floor, to_floor = rng.sample(range(1, FLOORS + 1), 2)
+        return LOBBY, rng.randint(LOBBY + 1, floors)
+    from_floor, to_floor = rng.sample(range(1, floors + 1), 2)
     return from_floor, to_floor
 
 
