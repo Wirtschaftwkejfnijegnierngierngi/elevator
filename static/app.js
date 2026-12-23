@@ -89,7 +89,10 @@ function draw(status) {
   $("stops").replaceChildren();
   for (const car of buildings.ours.cars) {
     const row = add($("stops"), "tr");
-    for (const cell of [car.id, car.up_queue.join(", "), car.down_queue.join(", "), car.later.join(", ")]) add(row, "td", "", cell);
+    add(row, "td", "", car.id);
+    add(row, "td", "up", car.up_queue.join(", "));
+    add(row, "td", "down", car.down_queue.join(", "));
+    add(row, "td", "next", car.later.join(", "));
   }
   $("sofar").replaceChildren();
   for (const key in TITLES) {

@@ -51,6 +51,7 @@ thead th { border: 0; color: var(--quiet); }
 .options th:first-child { white-space: nowrap; }
 .options .sent { background: var(--lamp); color: #2a1610; }
 .stops th, .stops td { width: 31%; } .stops th:first-child, .stops td:first-child { width: 60px; }
+.stops .up { color: #7ddb7a; } .stops .down { color: #ff7d6b; } .stops .next { color: var(--quiet); }
 .log { table-layout: fixed; min-width: 560px; }
 .log td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .log th:nth-child(1) { width: 22%; } .log th:nth-child(2) { width: 38%; } .log th:nth-child(3) { width: 10%; }
