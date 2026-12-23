@@ -128,10 +128,10 @@ const Scene = (() => {
     const waiting = new Set(), nowRiding = new Map();
     info.cars.forEach((car, i) => car.riders.forEach(id => nowRiding.set(id, i)));
     for (let f = 1; f <= floors; f++) {
-      const queue = info.waiting.filter(p => p.floor === f), gap = Math.min(6, (room - 18) / queue.length);
+      const queue = info.waiting.filter(p => p.floor === f), gap = Math.min(6, (room - 23) / queue.length);
       queue.forEach((p, i) => {
         waiting.add(p.id);
-        const target = Math.round(room - 6 - i * gap);
+        const target = Math.round(room - 11 - i * gap);
         let person = tower.people.get(p.id);
         if (!person || person.state !== "queue") {
           const cameFrom = tower.riding.has(p.id) ? room + tower.riding.get(p.id) * SHAFT + 5 : first ? target : f === 1 ? 2 : Math.max(4, target - 50);  // the lobby fills from the street
@@ -173,6 +173,21 @@ const Scene = (() => {
   }
   const marker = (x, y) => { box(x - 1, y - 2, 5, 1, "#fff"); box(x, y - 1, 3, 1, "#fff"); box(x + 1, y, 1, 1, "#fff"); };
 
+  // Three lights beside the shafts on every floor: a car is due going up, going down, or on its next round
+  function drawLights(tower) {
+    const x = tower.x + WALL + room - 5;
+    const due = queue => new Set(tower.cars.flatMap(car => car[queue]));
+    const up = due("up_queue"), down = due("down_queue"), later = due("later");
+    for (let f = 1; f <= floors; f++) {
+      const y = ground(f) - 12;
+      box(x, y, 5, 12, "#130d14");
+      const green = up.has(f) ? "#7ddb7a" : "#2b4530", red = down.has(f) ? "#ff5a48" : "#552a28", plain = later.has(f) ? "#fff1d6" : "#4a4143";
+      box(x + 2, y + 1, 1, 1, green); box(x + 1, y + 2, 3, 2, green);
+      box(x + 1, y + 5, 3, 2, red); box(x + 2, y + 7, 1, 1, red);
+      box(x + 1, y + 9, 3, 2, plain);
+    }
+  }
+
   // The street door swings open when somebody is at it
   function drawDoor(tower) {
     const open = [...tower.people.values()].some(p => p.floor === 1 && p.x < 9 && p.x !== p.target);
@@ -199,6 +214,7 @@ const Scene = (() => {
       });
       movePeople(tower, seconds);
       drawDoor(tower);
+      drawLights(tower);
       for (const p of tower.people.values()) {
         const x = tower.x + WALL + Math.round(p.x);
         drawPerson(p, x, ground(p.floor), now);
