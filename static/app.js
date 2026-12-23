@@ -90,9 +90,9 @@ function draw(status) {
   for (const car of buildings.ours.cars) {
     const row = add($("stops"), "tr");
     add(row, "td", "", car.id);
-    add(row, "td", "up", car.up_queue.join(", "));
-    add(row, "td", "down", car.down_queue.join(", "));
-    add(row, "td", "next", car.later.join(", "));
+    for (const [name, floors] of [["up", car.up_queue], ["down", car.down_queue], ["next", car.later]]) {
+      add(row, "td", floors.length ? name : name + " none", floors.length ? floors.join(", ") : "-");
+    }
   }
   $("sofar").replaceChildren();
   for (const key in TITLES) {
