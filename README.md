@@ -4,6 +4,8 @@ Multi-elevator dispatch simulator that gives each call to the car adding the lea
 
 **[Try it live](https://wirtschaftwkejfnijegnierngierngi.github.io/elevator/)**
 
+Made by **Rudraksha Singh Rathore** · [LinkedIn](https://www.linkedin.com/in/rudraksha-singh-076771434)
+
 ![Two pixel-art towers with six elevators each. The left one always sends the nearest car, the right one uses this scheduler.](screenshot.png)
 
 Both towers get exactly the same calls. The left one sends the nearest car. The right one uses this scheduler. Anyone with a red mark has waited 15 seconds or more, and the white arrow is the last call. The three lights beside the shafts show where cars are due to stop: ▲ on a trip up, ▼ on a trip down, and below them the next round, after the car turns around. Green is always up and red is always down. "Inside" counts everyone still waiting or riding. It drops as people get out, and those on the ground floor walk out through the street door.
