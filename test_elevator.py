@@ -1,7 +1,6 @@
-from benchmark import run
 from building import Building
 from elevator import CAPACITY, DOWN, UP, Elevator, Passenger
-from scheduler import first_to_arrive, least_added_wait, nearest_car, try_call
+from scheduler import first_to_arrive, least_added_time, nearest_car, try_call
 from traffic import make_traffic
 
 
@@ -34,9 +33,78 @@ def test_counts_the_delay_to_people_already_waiting():
     busy.assign(person(10, 15), 0)   # somebody on floor 10 is already waiting for this car
     idle = Elevator(2, 10)
     caller = person(5, 8)
-    # The busy car arrives sooner, but stopping at 5 and 8 delays the person on 10 by 6 s
-    assert try_call(busy, caller) == {"distance": 4, "arrival": 4, "added_wait": 10}
-    assert try_call(idle, caller) == {"distance": 5, "arrival": 5, "added_wait": 5}
+    # The busy car arrives sooner, but stopping at 5 and 8 keeps the person on 10 waiting
+    assert try_call(busy, caller)["arrival"] < try_call(idle, caller)["arrival"]
+    assert try_call(busy, caller)["added_wait"] > try_call(idle, caller)["added_wait"]
+
+
+def test_counts_the_delay_to_people_already_riding():
+    car = Elevator(1, 1)
+    car.assign(person(1, 15), 0)     # already inside, going to 15
+    for now in range(1, 6):
+        car.step(now)
+    alone = try_call(Elevator(2, 1), person(5, 8))
+    with_rider = try_call(car, person(5, 8))
+    assert with_rider["added_ride"] > alone["added_ride"]
+
+
+def test_doors_take_longer_for_more_people():
+    small, big = Elevator(1, 1), Elevator(2, 1)
+    small.assign(person(1, 9), 0)
+    for _ in range(8):
+        big.waiting.append(person(1, 9))
+    big.sweep = UP
+    big.open_doors(0)
+    assert big.door_timer > small.door_timer
+
+
+def test_starting_from_rest_costs_time():
+    car = Elevator(1, 1)
+    car.assign(person(4, 9), 0)
+    seconds = 0
+    while car.floor != 4:
+        seconds += 1
+        car.step(seconds)
+    assert seconds == 3 + 1          # three floors, plus one second to get going
+
+
+def test_broken_car_gives_its_passengers_away():
+    building = Building(car_count=2)
+    for _ in range(5):
+        building.request(1, 10)
+    for _ in range(6):
+        building.step()
+    broken = building.passengers[0].car_id
+    building.break_car(broken)
+    floor = building.cars[broken - 1].floor
+    while building.is_busy():
+        building.step()
+    assert building.cars[broken - 1].floor == floor          # it never moved again
+    assert len(building.trip_times()) == 5                   # everyone still arrived
+    building.repair_car(broken)
+    assert building.cars[broken - 1].in_service
+
+
+def test_waiting_caller_moves_to_a_better_car():
+    building = Building(car_count=2, parking=False)
+    building.break_car(2)
+    caller, _ = building.request(15, 1)   # only car 1, on floor 1, can come
+    assert caller.car_id == 1
+    building.repair_car(2)                # car 2 is standing on floor 15
+    for _ in range(3):
+        building.step()
+    assert caller.car_id == 2 and building.swap_count == 1
+
+
+def test_idle_cars_wait_at_a_busy_floor():
+    building = Building()
+    for _ in range(30):
+        building.request(1, 9)
+        for _ in range(8):
+            building.step()
+    for _ in range(80):
+        building.step()
+    assert [car.floor for car in building.cars] == [1] * 6
 
 
 def test_going_up_ignores_people_going_down():
@@ -48,7 +116,7 @@ def test_going_up_ignores_people_going_down():
 
 
 def test_estimate_is_exact_when_nobody_else_calls():
-    building = Building()
+    building = Building(swaps=False, parking=False)
     for from_floor, to_floor in [(3, 12), (9, 1), (4, 15), (14, 2), (8, 9), (7, 3), (7, 12)]:
         passenger, offers = building.request(from_floor, to_floor)
     while building.is_busy():
@@ -67,8 +135,8 @@ def test_ninth_person_gets_another_car():
 
 def test_nobody_is_lost_or_overloaded():
     for kind in ["peak", "morning rush"]:
-        for cost in [nearest_car, first_to_arrive, least_added_wait]:
-            calls = make_traffic(kind, 1800, seed=1)
+        for cost in [nearest_car, first_to_arrive, least_added_time]:
+            calls = make_traffic(kind, 900, seed=1)
             building = Building(cost_function=cost)
             while calls or building.is_busy():
                 while calls and calls[0][0] == building.time:

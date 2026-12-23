@@ -1,21 +1,35 @@
 """The building: owns all the cars, the callers and the clock."""
-from elevator import Elevator, Passenger
-from scheduler import choose_car, least_added_wait, try_call
+from collections import deque
+
+from elevator import IDLE, Elevator, Passenger
+from scheduler import choose_car, least_added_time, try_call
+
+SWAP_GAIN = 5       # only move a caller to another car if it saves at least this many seconds
+RECENT_CALLS = 30   # how many calls the parking rule looks back at
+BUSY_SHARE = 0.5    # a floor is "busy" when this share of recent calls start there
 
 
 class Building:
-    def __init__(self, floors=15, car_count=6, cost_function=least_added_wait):
+    def __init__(self, floors=15, car_count=6, cost_function=least_added_time,
+                 swaps=True, parking=True):
         self.floors = floors
         self.cost_function = cost_function
+        self.swaps = swaps        # may a waiting caller be given a better car?
+        self.parking = parking    # may idle cars move to a busy floor?
         self.time = 0
         self.passengers = []
-        self.unassigned = []  # callers waiting for a car with a free place
-        self.fullest = 0      # most people ever seen in one car
+        self.unassigned = []      # callers waiting for a car with a free place
+        self.recent = deque(maxlen=RECENT_CALLS)  # floors of the latest calls
+        self.fullest = 0          # most people ever seen in one car
+        self.swap_count = 0
+        self.next_check = 0
         self.cars = []
         for i in range(car_count):
             # Spread the cars out evenly at the start
             start_floor = 1 + i * (floors - 1) // max(1, car_count - 1)
             self.cars.append(Elevator(i + 1, start_floor))
+
+    # ---------- calls ----------
 
     def request(self, from_floor, to_floor):
         """A passenger calls. Returns the passenger and what each car offered."""
@@ -28,21 +42,29 @@ class Building:
 
         passenger = Passenger(len(self.passengers) + 1, from_floor, to_floor, self.time)
         self.passengers.append(passenger)
+        self.recent.append(from_floor)
         offers = self.find_car_for(passenger)
         return passenger, offers
 
+    def cost(self, offer):
+        return None if offer is None else self.cost_function(offer)
+
     def find_car_for(self, passenger):
         offers = [try_call(car, passenger) for car in self.cars]
-        costs = [None if offer is None else self.cost_function(offer) for offer in offers]
-        car = choose_car(self.cars, costs)
+        car = choose_car(self.cars, [self.cost(offer) for offer in offers])
         if car is None:
             passenger.car_id = None
             self.unassigned.append(passenger)
         else:
-            passenger.car_id = car.id
-            passenger.estimate = offers[car.id - 1]["arrival"]
-            car.assign(passenger, self.time)
+            self.give(passenger, car, offers[car.id - 1])
         return offers
+
+    def give(self, passenger, car, offer):
+        passenger.car_id = car.id
+        passenger.estimate = self.time - passenger.request_time + offer["arrival"]
+        car.assign(passenger, self.time)
+
+    # ---------- the clock ----------
 
     def step(self):
         """Move time forward by one second."""
@@ -56,6 +78,57 @@ class Building:
             car.left_behind = []
         for passenger in retry:
             self.find_car_for(passenger)
+        if self.swaps:
+            self.reconsider_one_caller()
+        if self.parking:
+            self.park_idle_cars()
+
+    def reconsider_one_caller(self):
+        """Each second, check one waiting caller: would another car now be better?"""
+        waiting = [(p, car) for car in self.cars for p in car.waiting]
+        if not waiting:
+            return
+        self.next_check += 1
+        passenger, old_car = waiting[self.next_check % len(waiting)]
+
+        without = old_car.make_copy()
+        without.remove(next(p for p in without.waiting if p.id == passenger.id))
+        staying = try_call(without, passenger)
+        if staying is None:
+            return
+        offers = [None if car is old_car else try_call(car, passenger) for car in self.cars]
+        new_car = choose_car(self.cars, [self.cost(offer) for offer in offers])
+        if new_car is None:
+            return
+        offer = offers[new_car.id - 1]
+        if self.cost(offer) + SWAP_GAIN <= self.cost(staying):
+            old_car.remove(passenger)
+            self.give(passenger, new_car, offer)
+            self.swap_count += 1
+
+    def park_idle_cars(self):
+        """If most recent calls start on one floor, idle cars go and wait there."""
+        busy_floor = None
+        if len(self.recent) == RECENT_CALLS:
+            floor = max(set(self.recent), key=self.recent.count)
+            if self.recent.count(floor) >= BUSY_SHARE * RECENT_CALLS:
+                busy_floor = floor
+        for car in self.cars:
+            car.park_floor = busy_floor
+
+    # ---------- breakdowns ----------
+
+    def break_car(self, car_id):
+        """Take one car out of service. Its passengers are given other cars."""
+        car = self.cars[car_id - 1]
+        if car.in_service:
+            for passenger in car.break_down(self.time):
+                self.find_car_for(passenger)
+
+    def repair_car(self, car_id):
+        self.cars[car_id - 1].in_service = True
+
+    # ---------- measuring ----------
 
     def is_busy(self):
         if self.unassigned:
@@ -74,3 +147,8 @@ class Building:
         """Seconds from calling to getting out."""
         return [p.dropoff_time - p.request_time for p in self.passengers
                 if p.dropoff_time is not None]
+
+    def floors_per_person(self):
+        """Energy measure: how far the cars travel for each person delivered."""
+        delivered = sum(p.dropoff_time is not None for p in self.passengers)
+        return sum(car.floors_travelled for car in self.cars) / max(1, delivered)

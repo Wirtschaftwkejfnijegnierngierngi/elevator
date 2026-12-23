@@ -1,0 +1,47 @@
+"""Tests for the REST API."""
+import pytest
+from fastapi.testclient import TestClient
+
+from main import app
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def test_call_an_elevator(client):
+    reply = client.post("/requests", json={"from_floor": 7, "to_floor": 12})
+    assert reply.status_code == 201
+    assert reply.json()["ours"]["car"] in range(1, 7)
+    assert len(reply.json()["ours"]["options"]) == 6
+
+
+def test_bad_floors_are_rejected(client):
+    assert client.post("/requests", json={"from_floor": 3, "to_floor": 3}).status_code == 400
+    assert client.post("/requests", json={"from_floor": 3, "to_floor": 16}).status_code == 400
+    assert client.post("/requests", json={"from_floor": "abc", "to_floor": 3}).status_code == 422
+
+
+def test_crowd_limit(client):
+    assert client.post("/crowds", json={"kind": "home", "size": 100}).status_code == 201
+    assert client.post("/crowds", json={"kind": "home", "size": 101}).status_code == 422
+    assert client.post("/crowds", json={"kind": "home", "size": 0}).status_code == 422
+
+
+def test_break_and_repair_a_car(client):
+    assert client.put("/cars/2", json={"in_service": False}).status_code == 200
+    for building in client.get("/status").json()["buildings"].values():
+        assert building["cars"][1]["in_service"] is False
+        assert building["cars"][1]["riders"] == []
+    client.put("/cars/2", json={"in_service": True})
+    assert client.get("/status").json()["buildings"]["ours"]["cars"][1]["in_service"] is True
+    assert client.put("/cars/7", json={"in_service": False}).status_code == 404
+
+
+def test_visitors_do_not_share_a_building(client):
+    paused = {"traffic": "none", "speed": 1, "paused": True}
+    client.put("/settings", json=paused, headers={"X-Visitor": "anna"})
+    assert client.get("/status", headers={"X-Visitor": "anna"}).json()["settings"]["paused"] is True
+    assert client.get("/status", headers={"X-Visitor": "ben"}).json()["settings"]["paused"] is False

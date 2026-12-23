@@ -6,8 +6,10 @@ and on the way down only people going down.
 import copy
 import heapq
 
-DOOR_TIME = 3  # seconds the doors stay open at each stop
-CAPACITY = 8   # people in one car
+DOOR_TIME = 2         # seconds to open and close the doors
+PEOPLE_PER_SECOND = 2 # people who can walk in or out each second
+START_TIME = 1        # extra seconds to speed up from rest and slow down again
+CAPACITY = 8          # people in one car
 
 UP = 1
 DOWN = -1
@@ -19,12 +21,15 @@ class Passenger:
         self.id = passenger_id
         self.from_floor = from_floor
         self.to_floor = to_floor
-        self.direction = UP if to_floor > from_floor else DOWN
         self.request_time = request_time
         self.pickup_time = None
         self.dropoff_time = None
         self.car_id = None      # which car was sent
         self.estimate = None    # seconds we expected it to take
+
+    @property
+    def direction(self):
+        return UP if self.to_floor > self.from_floor else DOWN
 
 
 class Elevator:
@@ -34,12 +39,17 @@ class Elevator:
         self.sweep = IDLE        # the direction of the people it is serving
         self.moving = IDLE       # the direction it is physically travelling
         self.door_timer = 0
+        self.start_timer = 0     # counts down while the car gets up to speed
+        self.in_service = True
+        self.park_floor = None   # where to wait when there is nothing to do
         self.up_stops = []       # min-heap: lowest floor comes out first
         self.down_stops = []     # heap of NEGATIVE floors: highest floor comes out first
         self.later = []          # stops it has already passed: served on the next round
         self.waiting = []        # passengers assigned to this car, not picked up yet
         self.riding = []         # passengers inside the car
         self.left_behind = []    # passengers who did not fit
+        self.floors_travelled = 0
+        self.starts = 0
 
     # ---------- the two priority queues ----------
 
@@ -74,8 +84,9 @@ class Elevator:
             self.sweep = passenger.direction
 
         same_way = passenger.direction == self.sweep and not self.is_going_back()
-        if passenger.from_floor == self.floor and same_way and len(self.riding) < CAPACITY:
-            self.open_doors(now)  # the car is already here
+        is_standing_here = passenger.from_floor == self.floor and self.moving == IDLE
+        if is_standing_here and same_way and len(self.riding) < CAPACITY:
+            self.open_doors(now)
         else:
             self.add_stop(passenger.from_floor, passenger.direction)
 
@@ -85,6 +96,21 @@ class Elevator:
             self.push(floor, direction)
         elif floor not in self.later:
             self.later.append(floor)  # we have passed it: next round
+
+    def remove(self, passenger):
+        """Take a waiting passenger off this car and plan its stops again."""
+        self.waiting.remove(passenger)
+        was_going_back = self.is_going_back()
+        self.up_stops, self.down_stops, self.later = [], [], []
+        stops = [(p.to_floor, p.direction) for p in self.riding]
+        stops += [(p.from_floor, p.direction) for p in self.waiting]
+        for floor, direction in stops:
+            if was_going_back:
+                self.push(floor, direction)
+            else:
+                self.add_stop(floor, direction)
+        if not stops and self.door_timer == 0:
+            self.sweep = IDLE
 
     # ---------- moving ----------
 
@@ -105,29 +131,49 @@ class Elevator:
 
     def step(self, now):
         """Advance this car by one second."""
+        if not self.in_service:
+            return
         if self.door_timer > 0:
             self.door_timer -= 1
             return
 
         target = self.next_stop()
-        self.moving = IDLE
+        is_parking = target is None and self.park_floor is not None
+        if is_parking:
+            target = self.park_floor
         if target is None:
+            self.moving = IDLE
             return
+
         if target != self.floor:
-            self.moving = UP if target > self.floor else DOWN
-            self.floor += self.moving
+            self.drive_towards(target)
         if target == self.floor:
+            self.moving = IDLE
+            if is_parking:
+                return  # nobody is getting in: keep the doors shut
             heapq.heappop(self.queue_for(self.sweep))
             self.open_doors(now)
 
+    def drive_towards(self, target):
+        direction = UP if target > self.floor else DOWN
+        if self.moving != direction:  # starting from rest, or turning around
+            self.moving = direction
+            self.start_timer = START_TIME
+            self.starts += 1
+        if self.start_timer > 0:
+            self.start_timer -= 1
+            return
+        self.floor += direction
+        self.floors_travelled += 1
+
     def open_doors(self, now):
         """Let people out, then let people in until the car is full."""
-        self.door_timer = DOOR_TIME
-
+        moved = 0
         still_riding = []
         for passenger in self.riding:
             if passenger.to_floor == self.floor:
                 passenger.dropoff_time = now
+                moved += 1
             else:
                 still_riding.append(passenger)
         self.riding = still_riding
@@ -138,6 +184,7 @@ class Elevator:
                 still_waiting.append(passenger)
             elif len(self.riding) < CAPACITY:
                 passenger.pickup_time = now
+                moved += 1
                 self.riding.append(passenger)
                 self.add_stop(passenger.to_floor, passenger.direction)
             else:
@@ -146,6 +193,29 @@ class Elevator:
 
         if self.floor in self.later:
             self.later.remove(self.floor)  # everyone here has been dealt with
+
+        walking_time = (moved + PEOPLE_PER_SECOND - 1) // PEOPLE_PER_SECOND  # rounded up
+        self.door_timer = max(self.door_timer, DOOR_TIME + walking_time)
+
+    # ---------- breaking down ----------
+
+    def break_down(self, now):
+        """Stop where it is and empty the car. Returns everyone who needs another car."""
+        stranded = list(self.waiting)
+        for passenger in self.riding:
+            if passenger.to_floor == self.floor:
+                passenger.dropoff_time = now
+            else:  # climbs out here and has to wait again
+                passenger.from_floor = self.floor
+                passenger.pickup_time = None
+                stranded.append(passenger)
+        self.waiting, self.riding = [], []
+        self.up_stops, self.down_stops, self.later = [], [], []
+        self.sweep = self.moving = IDLE
+        self.door_timer = 0
+        self.park_floor = None
+        self.in_service = False
+        return stranded
 
     def make_copy(self):
         """A separate car in the same state, so we can test an idea on it."""
