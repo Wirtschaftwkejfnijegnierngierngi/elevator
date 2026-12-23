@@ -12,29 +12,30 @@ Both towers get exactly the same calls. The left one sends the nearest car. The 
 
 | Average wait | Nearest car | First to arrive | This scheduler |
 |---|---|---|---|
-| Light | 3.9 s | 2.5 s | **2.4 s** |
-| Normal | 7.1 s | 2.8 s | **2.7 s** |
-| Busy | 18.2 s | 5.1 s | **4.6 s** |
+| Light | 3.9 s | 2.5 s | **1.4 s** |
+| Normal | 7.1 s | 2.8 s | **2.0 s** |
+| Busy | 18.2 s | 5.1 s | **4.5 s** |
 | Morning rush | 24.4 s | 4.8 s | **1.7 s** |
 
 | | Nearest car | First to arrive | This scheduler |
 |---|---|---|---|
-| Longest wait, busy | 128 s | 79 s | **35 s** |
+| Longest wait, busy | 128 s | 79 s | **31 s** |
 | 95% of people wait at most, busy | 64 s | 16 s | **12 s** |
-| Average trip, call to exit, busy | 31.4 s | 17.5 s | **16.4 s** |
-| Floors travelled per person, busy | 5.1 | 5.5 | 5.7 |
-| Floors travelled per person, morning rush | 3.7 | 3.7 | 7.8 |
+| Average trip, call to exit, busy | 31.4 s | 17.5 s | **16.2 s** |
+| Floors travelled per person, light | 7.0 | 7.0 | 11.3 |
+| Floors travelled per person, busy | 5.1 | 5.5 | 6.8 |
+| Floors travelled per person, morning rush | 3.7 | 3.7 | 7.9 |
 
-**The cost:** shorter waits use more energy. In the morning rush the cars travel about twice as far, because empty ones drive back to the lobby.
+**The cost:** shorter waits use more energy. Empty cars drive to where the next call is likely, so they travel about 60% further in light traffic and about twice as far in the morning rush.
 
 **How close is it to the best possible?** `best_possible.py` knows every call in advance and keeps improving the plan until nothing helps. No real scheduler can know that much.
 
 | Average wait, five-minute runs | This scheduler | Best plan found |
 |---|---|---|
-| Light | 2.2 s | 2.2 s |
-| Normal | 2.5 s | 2.4 s |
-| Busy | 4.2 s | 3.9 s |
-| Morning rush | 1.7 s | 1.4 s |
+| Light | 1.2 s | 1.2 s |
+| Normal | 1.9 s | 1.9 s |
+| Busy | 4.0 s | 3.8 s |
+| Morning rush | 1.4 s | 1.2 s |
 
 This is the best plan the search found, not a proof that nothing better exists.
 
@@ -45,7 +46,7 @@ This is the best plan the search found, not a proof that nothing better exists.
 The first run installs FastAPI and Uvicorn into a private `.venv` folder, then the page opens in your browser. Keep the terminal window open while you use it.
 
     pip install -r requirements.txt
-    python -m pytest            # 30 tests
+    python -m pytest            # 31 tests
     python benchmark.py         # the first two tables, about 5 minutes
     python best_possible.py     # the last table, about 5 minutes
 
@@ -88,8 +89,8 @@ Three rules in `building.py` make up for what a greedy choice cannot see:
 
 | Rule | What it does | What it was worth |
 |---|---|---|
-| `reconsider_one_caller()` | Each second, checks whether one waiting caller would now be better off with another car | Longest wait in busy traffic: 62 s down to 35 s |
-| `park_idle_cars()` | If at least half of recent calls start on one floor, empty cars wait there | Morning rush wait: 4.7 s down to 1.7 s |
+| `reconsider_one_caller()` | Each second, checks whether one waiting caller would now be better off with another car | Longest wait in busy traffic: 54 s down to 31 s |
+| `park_idle_cars()` | If at least half of recent calls start on one floor, empty cars wait there. Otherwise they spread out | Morning rush wait: 4.7 s down to 1.7 s. Light traffic: 2.4 s down to 1.4 s |
 | `break_car()` | A broken car stops, and everyone waiting for it or inside it gets another car | Nobody is stranded |
 
 ### REST API: how the page talks to Python

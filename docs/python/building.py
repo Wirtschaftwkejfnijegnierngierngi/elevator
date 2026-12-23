@@ -16,7 +16,7 @@ class Building:
         self.floors = floors
         self.cost_function = cost_function
         self.swaps = swaps        # may a waiting caller be given a better car?
-        self.parking = parking    # may idle cars move to a busy floor?
+        self.parking = parking    # may idle cars move to where the next call is likely?
         self.time = 0
         self.passengers = []
         self.unassigned = []      # callers waiting for a car with a free place
@@ -26,9 +26,11 @@ class Building:
         self.next_check = 0
         self.cars = []
         for i in range(car_count):
-            # Spread the cars out evenly at the start
-            start_floor = 1 + i * (floors - 1) // max(1, car_count - 1)
-            self.cars.append(Elevator(i + 1, start_floor))
+            self.cars.append(Elevator(i + 1, self.home_floor(i, car_count)))
+
+    def home_floor(self, index, car_count):
+        """Spread the cars evenly. With 15 floors and 6 cars: 1, 3, 6, 9, 12, 15."""
+        return 1 + index * (self.floors - 1) // max(1, car_count - 1)
 
     # ---------- calls ----------
 
@@ -108,14 +110,18 @@ class Building:
             self.swap_count += 1
 
     def park_idle_cars(self):
-        """If most recent calls start on one floor, idle cars go and wait there."""
+        """Idle cars wait where the next call is likely.
+
+        If most recent calls start on one floor, they all wait there. Otherwise they
+        spread out, so that one of them is always close.
+        """
         busy_floor = None
         if len(self.recent) == RECENT_CALLS:
             floor = max(set(self.recent), key=self.recent.count)
             if self.recent.count(floor) >= BUSY_SHARE * RECENT_CALLS:
                 busy_floor = floor
-        for car in self.cars:
-            car.park_floor = busy_floor
+        for index, car in enumerate(self.cars):
+            car.park_floor = busy_floor or self.home_floor(index, len(self.cars))
 
     # ---------- breakdowns ----------
 

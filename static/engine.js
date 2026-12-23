@@ -194,8 +194,9 @@ function chooseCar(cars, costs) {
 class Building {
   constructor({costFunction = leastAddedTime, swaps = true, parking = true, floors = FLOORS} = {}) {
     Object.assign(this, {floors, costFunction, swaps, parking, time: 0, passengers: [], unassigned: [], recent: [], fullest: 0, swapCount: 0, nextCheck: 0, cars: []});
-    for (let i = 0; i < CARS; i++) this.cars.push(new Elevator(i + 1, 1 + Math.floor(i * (floors - 1) / (CARS - 1))));
+    for (let i = 0; i < CARS; i++) this.cars.push(new Elevator(i + 1, this.homeFloor(i)));
   }
+  homeFloor(index) { return 1 + Math.floor(index * (this.floors - 1) / (CARS - 1)); }
   request(from, to) {
     const passenger = {id: this.passengers.length + 1, from, to, requestTime: this.time, pickupTime: null, dropoffTime: null, car: null, estimate: null};
     this.passengers.push(passenger);
@@ -256,7 +257,7 @@ class Building {
         if (busyFloor === null && this.recent.filter(x => x === f).length >= BUSY_SHARE * RECENT_CALLS) busyFloor = f;
       }
     }
-    for (const car of this.cars) car.parkFloor = busyFloor;
+    this.cars.forEach((car, i) => { car.parkFloor = busyFloor || this.homeFloor(i); });
   }
   breakCar(id) {
     const car = this.cars[id - 1];
