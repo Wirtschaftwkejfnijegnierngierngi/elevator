@@ -65,6 +65,12 @@ function drawCall({from_floor, to_floor, nearest, ours}) {
   }
 }
 
+// The floors going one way, in that way's colour
+function addStops(cell, stops, up, arrow = "") {
+  const floors = stops.filter(stop => stop.up === up).map(stop => stop.floor);
+  if (floors.length) add(cell, "span", up ? "up" : "down", arrow + floors.join(", "));
+}
+
 let latest, demo = null, touched = false;
 function draw(status) {
   latest = status;
@@ -90,9 +96,12 @@ function draw(status) {
   for (const car of buildings.ours.cars) {
     const row = add($("stops"), "tr");
     add(row, "td", "", car.id);
-    for (const [name, floors] of [["up", car.up_queue], ["down", car.down_queue], ["next", car.later]]) {
-      add(row, "td", floors.length ? name : name + " none", floors.length ? floors.join(", ") : "-");
-    }
+    const up = add(row, "td"), down = add(row, "td"), next = add(row, "td");
+    addStops(up, car.this_round, true);
+    addStops(down, car.this_round, false);
+    addStops(next, car.next_round, true, "▲ ");
+    addStops(next, car.next_round, false, "▼ ");
+    for (const cell of [up, down, next]) if (!cell.hasChildNodes()) add(cell, "span", "none", "-");
   }
   $("sofar").replaceChildren();
   for (const key in TITLES) {

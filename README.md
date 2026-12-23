@@ -6,7 +6,7 @@ Multi-elevator dispatch simulator that gives each call to the car adding the lea
 
 ![Two pixel-art towers with six elevators each. The left one always sends the nearest car, the right one uses this scheduler.](screenshot.png)
 
-Both towers get exactly the same calls. The left one sends the nearest car. The right one uses this scheduler. Anyone with a red mark has waited 15 seconds or more, and the white arrow is the last call. The three lights beside the shafts show whether a car is due at that floor going up (green), going down (red) or on its next round (cream). "Inside" counts everyone still waiting or riding. It drops as people get out, and those on the ground floor walk out through the street door.
+Both towers get exactly the same calls. The left one sends the nearest car. The right one uses this scheduler. Anyone with a red mark has waited 15 seconds or more, and the white arrow is the last call. The three lights beside the shafts show where cars are due to stop: ▲ on a trip up, ▼ on a trip down, and below them the next round, after the car turns around. Green is always up and red is always down. "Inside" counts everyone still waiting or riding. It drops as people get out, and those on the ground floor walk out through the street door.
 
 ## Results
 
@@ -58,7 +58,7 @@ This is the best plan the search found, not a proof that nothing better exists.
 The first run installs FastAPI and Uvicorn into a private `.venv` folder, then the page opens in your browser. Keep the terminal window open while you use it.
 
     pip install -r requirements.txt
-    python -m pytest            # 26 tests, one of them runs 200 random buildings
+    python -m pytest            # 27 tests, one of them runs 200 random buildings
     python benchmark.py         # the first two tables
     python tradeoff.py          # the energy table and the chart on the page
     python best_possible.py     # the last table. Each of these takes a few minutes
@@ -88,7 +88,7 @@ Time moves in steps of one second. On each step every car does one thing: keep i
 
 Each car has two heaps from Python's `heapq`: stops on the way up (lowest first) and stops on the way down (highest first). `heapq` only gives the smallest number, so down stops are stored as negatives: floors 9 and 4 become -9 and -4, and -9 comes out first.
 
-`next_stop()` empties one heap before switching to the other. That is the LOOK algorithm. A stop the car has already passed goes in the `later` list and waits for the next round.
+`next_stop()` empties one heap before switching to the other. That is the LOOK algorithm. A stop the car has already passed goes in the `later` list and waits. `rounds()` lists both parts for the page: the stops on this trip, and the next round after the car turns around.
 
 ### Greedy algorithm: which car gets the call
 

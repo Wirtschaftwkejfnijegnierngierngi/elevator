@@ -232,3 +232,14 @@ def test_bad_requests_are_rejected():
             assert False, "should have failed"
         except ValueError:
             pass
+
+
+def test_rounds_are_in_the_order_the_car_serves_them():
+    car = Elevator(1, 5)
+    car.sweep = UP
+    for floor, direction in [(9, UP), (7, UP), (4, DOWN), (8, DOWN), (3, UP)]:
+        car.add_stop(floor, direction)
+    this_round, next_round = car.rounds()
+    assert this_round == [(7, UP), (9, UP)]
+    # it turns around for 8 and 4, then comes back up for 3, which it had already passed
+    assert next_round == [(8, DOWN), (4, DOWN), (3, UP)]

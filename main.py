@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from building import ENERGY_LEVELS, Building
-from elevator import CAPACITY
+from elevator import CAPACITY, UP
 from scheduler import nearest_car
 from traffic import TRAFFIC, random_trip
 
@@ -136,6 +136,7 @@ class Simulation:
         cars = []
         for car in building.cars:
             waiting += car.waiting
+            this_round, next_round = car.rounds()
             cars.append({
                 "id": car.id,
                 "floor": car.floor,
@@ -143,10 +144,9 @@ class Simulation:
                 "doors_open": car.door_timer > 0,
                 "in_service": car.in_service,
                 "riders": [p.id for p in car.riding],
-                # the two priority queues, in the order they will be served
-                "up_queue": sorted(car.up_stops),
-                "down_queue": sorted([-stop for stop in car.down_stops], reverse=True),
-                "later": sorted(car.later),
+                # its stops in the order they will be served
+                "this_round": [{"floor": floor, "up": direction == UP} for floor, direction in this_round],
+                "next_round": [{"floor": floor, "up": direction == UP} for floor, direction in next_round],
             })
         waiting.sort(key=lambda p: p.id)
         return {

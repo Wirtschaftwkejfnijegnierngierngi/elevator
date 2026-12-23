@@ -173,18 +173,21 @@ const Scene = (() => {
   }
   const marker = (x, y) => { box(x - 1, y - 2, 5, 1, "#fff"); box(x, y - 1, 3, 1, "#fff"); box(x + 1, y, 1, 1, "#fff"); };
 
-  // Three lights beside the shafts on every floor: a car is due going up, going down, or on its next round
+  // Three lights beside the shafts on every floor: a car is due going up, going down, or on its next round.
+  // The third light has two halves, green and red, for the way that car will be going
   function drawLights(tower) {
     const x = tower.x + WALL + room - 5;
-    const due = queue => new Set(tower.cars.flatMap(car => car[queue]));
-    const up = due("up_queue"), down = due("down_queue"), later = due("later");
+    const due = (round, up) => new Set(tower.cars.flatMap(car => car[round].filter(stop => stop.up === up).map(stop => stop.floor)));
+    const up = due("this_round", true), down = due("this_round", false), nextUp = due("next_round", true), nextDown = due("next_round", false);
     for (let f = 1; f <= floors; f++) {
       const y = ground(f) - 12;
       box(x, y, 5, 12, "#130d14");
-      const green = up.has(f) ? "#7ddb7a" : "#2b4530", red = down.has(f) ? "#ff5a48" : "#552a28", plain = later.has(f) ? "#fff1d6" : "#4a4143";
+      const green = up.has(f) ? "#7ddb7a" : "#2b4530", red = down.has(f) ? "#ff5a48" : "#552a28";
       box(x + 2, y + 1, 1, 1, green); box(x + 1, y + 2, 3, 2, green);
       box(x + 1, y + 5, 3, 2, red); box(x + 2, y + 7, 1, 1, red);
-      box(x + 1, y + 9, 3, 2, plain);
+      box(x + 1, y + 9, 3, 2, "#4a4143");
+      if (nextUp.has(f)) box(x + 1, y + 9, nextDown.has(f) ? 1 : 3, 2, "#7ddb7a");
+      if (nextDown.has(f)) box(x + (nextUp.has(f) ? 3 : 1), y + 9, nextUp.has(f) ? 1 : 3, 2, "#ff5a48");
     }
   }
 

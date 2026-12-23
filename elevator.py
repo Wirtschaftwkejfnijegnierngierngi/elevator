@@ -115,6 +115,21 @@ class Elevator:
         if not stops and self.door_timer == 0:
             self.sweep = IDLE
 
+    def rounds(self):
+        """Every stop in the order it will be served, as (floor, direction).
+
+        Returns two lists: this round, and the next one after the car turns around.
+        """
+        now, after = self.sweep, -self.sweep
+        if not self.queue_for(now):
+            now, after = after, now  # nothing left this way: it is about to turn
+        this_round = [(abs(stop), now) for stop in sorted(self.queue_for(now))]
+        next_round = [(abs(stop), after) for stop in sorted(self.queue_for(after))]
+        next_round += [(floor, self.sweep) for floor in sorted(self.later, key=lambda f: f * self.sweep)]
+        if not this_round:
+            return next_round, []
+        return this_round, next_round
+
     # ---------- moving ----------
 
     def next_stop(self):
