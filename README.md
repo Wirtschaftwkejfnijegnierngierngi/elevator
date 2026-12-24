@@ -59,7 +59,7 @@ A strict version was tried first: no car may delay somebody who has waited long.
 
 **Does it need to know the floor in advance?** No. With **Callers press: up or down** the scheduler guesses a trip halfway to the end of the building until the caller is inside. The average wait stays the same to a tenth of a second in all four kinds of traffic.
 
-**Where do the weights come from?** From choosing between two cars in three examples, not from a search. In busy traffic, doubling any of them, or setting it to 0, moves the average wait by less than 0.2 s.
+**Where do the weights come from?** The weights for delay, riding and distance come from choosing between two cars in three examples, not from a search. The extra cost after 20 seconds came from testing. In busy traffic, doubling any of them, or setting it to 0, moves the average wait by less than 0.2 s.
 
 **How long does one decision take?** 0.2 ms on average for six cars, on the machine that made these tables.
 
