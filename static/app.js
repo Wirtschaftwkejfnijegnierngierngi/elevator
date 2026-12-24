@@ -78,6 +78,7 @@ let latest, demo = null, touched = false;
 function draw(status) {
   latest = status;
   const {settings, buildings, crowd, call, height} = status;
+  if (latest && latest.settings.same_help !== settings.same_help) Scene.restart();
   Scene.update(buildings, call && call.id, settings.paused ? 0 : settings.speed, height.floors);
   drawSigns(buildings);
   $("message").textContent = crowd ? crowdMessage(status) : "";
@@ -96,6 +97,7 @@ function draw(status) {
 
   drawTradeoff(settings);
   if (document.activeElement !== $("energy")) $("energy").value = settings.energy;
+  if (document.activeElement !== $("help")) $("help").value = settings.same_help ? "same" : "none";
   $("parking").textContent = PARKING[settings.energy];
 
   $("stops").replaceChildren();
@@ -124,11 +126,11 @@ function draw(status) {
 let tradeoff = null, drawn = "";
 const TRAFFIC_NAMES = {none: "light", light: "light", normal: "normal", peak: "peak", "morning rush": "morning rush"};
 const WORDS = {light: "quiet", normal: "normal", peak: "busy", "morning rush": "morning rush"};
-function drawTradeoff({traffic, energy}) {
-  const kind = TRAFFIC_NAMES[traffic], width = $("chart").clientWidth, key = [kind, energy, width].join();
+function drawTradeoff({traffic, energy, same_help}) {
+  const kind = TRAFFIC_NAMES[traffic], width = $("chart").clientWidth, key = [kind, energy, same_help, width].join();
   if (!tradeoff || key === drawn) return;
   drawn = key;
-  const {levels, nearest} = tradeoff[kind], now = levels[energy];
+  const {levels} = tradeoff[kind], now = levels[energy], nearest = same_help ? tradeoff[kind].nearest_helped[energy] : tradeoff[kind].nearest;
   $("tradetitle").textContent = `Time against energy, ${WORDS[kind]} traffic`;
   $("tradenote").textContent = `This setting: ${now.wait.toFixed(1)} s average wait, ${now.floors.toFixed(1)} floors travelled per person. Nearest car: ${nearest.wait.toFixed(1)} s, ${nearest.floors.toFixed(1)} floors.`;
   $("chart").replaceChildren();
@@ -191,7 +193,7 @@ async function refresh() {
 }
 
 // ---------- buttons ----------
-const saveSettings = paused => send("PUT", "/settings", {traffic: $("traffic").value, speed: Number($("speed").value), energy: Number($("energy").value), paused});
+const saveSettings = paused => send("PUT", "/settings", {traffic: $("traffic").value, speed: Number($("speed").value), energy: Number($("energy").value), same_help: $("help").value === "same", paused});
 const toggleCar = id => send("PUT", "/cars/" + id, {in_service: !latest.buildings.ours.cars[id - 1].in_service});
 Scene.onCarClick(toggleCar);
 $("crowd").onsubmit = e => {
@@ -208,7 +210,7 @@ $("one").onsubmit = e => {
 $("lower").onclick = () => send("PUT", "/building", {floors: latest.height.floors - 1});
 $("taller").onclick = () => send("PUT", "/building", {floors: latest.height.floors + 1});
 $("from").oninput = $("to").oninput = () => $("to").setCustomValidity("");
-$("traffic").onchange = $("speed").onchange = $("energy").onchange = () => saveSettings(latest.settings.paused);
+$("traffic").onchange = $("speed").onchange = $("energy").onchange = $("help").onchange = () => saveSettings(latest.settings.paused);
 $("pause").onclick = () => saveSettings(!latest.settings.paused);
 
 // A visitor who does nothing still sees a race: 20 people go home by themselves, once.

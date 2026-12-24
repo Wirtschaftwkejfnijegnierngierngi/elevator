@@ -8,7 +8,7 @@ Made by **Rudraksha Singh Rathore** · [LinkedIn](https://www.linkedin.com/in/ru
 
 ![Two pixel-art towers with six elevators each. The left one always sends the nearest car, the right one uses this scheduler.](screenshot.png)
 
-Both towers get exactly the same calls. The left one sends the nearest car. The right one uses this scheduler. Anyone with a red mark has waited 15 seconds or more, and the white arrow is the last call. The three lights beside the shafts show where cars are due to stop: ▲ on a trip up, ▼ on a trip down, and below them the next round, after the car turns around. Green is always up and red is always down. "Inside" counts everyone still waiting or riding. It drops as people get out, and those on the ground floor walk out through the street door.
+Both towers get exactly the same calls and the same help: empty cars park where the next call is likely, and waiting callers can be moved to a better car. So only the choice of car differs. The left one sends the nearest car, the right one uses this scheduler. **Nearest car gets: no help** shows the plain version instead, and starts both towers again. Anyone with a red mark has waited 15 seconds or more, and the white arrow is the last call. The three lights beside the shafts show where cars are due to stop: ▲ on a trip up, ▼ on a trip down, and below them the next round, after the car turns around. Green is always up and red is always down. "Inside" counts everyone still waiting or riding. It drops as people get out, and those on the ground floor walk out through the street door.
 
 ## Results
 
@@ -73,7 +73,7 @@ This is the best plan the search found, not a proof that nothing better exists.
 The first run installs FastAPI and Uvicorn into a private `.venv` folder, then the page opens in your browser. Keep the terminal window open while you use it.
 
     pip install -r requirements.txt
-    python -m pytest            # 30 tests, one of them runs 200 random buildings
+    python -m pytest            # 31 tests, one of them runs 200 random buildings
     python benchmark.py         # the first two tables
     python tradeoff.py          # the energy table and the chart on the page
     python best_possible.py     # the last table. Each of these takes a few minutes
@@ -132,7 +132,7 @@ Three rules in `building.py` make up for what a greedy choice cannot see:
 | `POST /crowds` | A crowd calls at once: `{"kind": "home", "size": 20}`. `kind` is `home` or `lobby`, `size` is 1 to 100 |
 | `PUT /cars/{id}` | Break a car or repair it: `{"in_service": false}` |
 | `PUT /building` | Change the height: `{"floors": 8}`, from 5 to 15. Floors come off the top, or go on, while everything keeps running |
-| `PUT /settings` | Traffic, speed, pause and energy level (0 saves time, 4 saves energy) |
+| `PUT /settings` | Traffic, speed, pause, energy level (0 saves time, 4 saves energy), and `same_help`: whether the nearest-car tower also parks and moves callers |
 | `GET /status` | Everything the page shows, including the height in floors and metres |
 
 - Wrong input gets error 400 or 422 with the reason. FastAPI writes the interactive docs at `/docs`.
@@ -159,7 +159,7 @@ After changing `static/` or a Python file, run `python build_demo.py` to update 
 | `traffic.py` | Random callers, including the morning rush |
 | `main.py` | REST API |
 | `benchmark.py`, `compare_rules.py`, `tradeoff.py`, `best_possible.py` | The results above |
-| `test_elevator.py`, `test_api.py` | Tests for the simulation and the API |
+| `test_elevator.py`, `test_api.py` | Tests for the simulation and the API. GitHub also starts `start.bat` on Windows after every push |
 | `test_demo.py` | Checks that `docs/` is up to date |
 | `static/` | The page. `scene.js` draws the towers |
 | `run.py`, `start.bat` | Launcher |

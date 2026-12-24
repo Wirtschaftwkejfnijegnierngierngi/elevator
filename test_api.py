@@ -2,6 +2,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+import main
 from main import app
 
 
@@ -64,3 +65,15 @@ def test_visitors_do_not_share_a_building(client):
     client.put("/settings", json=paused, headers={"X-Visitor": "anna"})
     assert client.get("/status", headers={"X-Visitor": "anna"}).json()["settings"]["paused"] is True
     assert client.get("/status", headers={"X-Visitor": "ben"}).json()["settings"]["paused"] is False
+
+
+def test_nearest_car_can_get_the_same_help(client):
+    settings = {"traffic": "none", "speed": 1, "paused": False}
+    me = {"X-Visitor": "help"}
+    client.put("/settings", json=settings, headers=me)
+    assert client.get("/status", headers=me).json()["settings"]["same_help"] is True
+    nearest = main.simulations["help"].buildings["nearest"]
+    assert nearest.swaps and nearest.park_beyond == 2
+    client.put("/settings", json={**settings, "same_help": False}, headers=me)
+    plain = main.simulations["help"].buildings["nearest"]
+    assert plain is not nearest and not plain.swaps and plain.park_beyond is None

@@ -10,3 +10,23 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m pytest
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: start.bat must open a working page
+        shell: pwsh
+        run: |
+          Start-Process cmd -ArgumentList '/c', 'start.bat'
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep 2
+            try {
+              $page = Invoke-WebRequest http://127.0.0.1:8000 -UseBasicParsing
+              $status = Invoke-RestMethod http://127.0.0.1:8000/status
+              if ($page.Content -match 'Elevator Scheduling System' -and $status.buildings.ours.cars.Count -eq 6) { 'The page works'; exit 0 }
+            } catch { }
+          }
+          'The page never opened'; exit 1

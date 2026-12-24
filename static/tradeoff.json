@@ -25,7 +25,29 @@
   "nearest": {
    "wait": 3.88,
    "floors": 7.01
-  }
+  },
+  "nearest_helped": [
+   {
+    "wait": 2.05,
+    "floors": 9.85
+   },
+   {
+    "wait": 2.32,
+    "floors": 8.83
+   },
+   {
+    "wait": 2.45,
+    "floors": 8.24
+   },
+   {
+    "wait": 2.79,
+    "floors": 7.57
+   },
+   {
+    "wait": 3.72,
+    "floors": 6.85
+   }
+  ]
  },
  "normal": {
   "levels": [
@@ -53,7 +75,29 @@
   "nearest": {
    "wait": 7.09,
    "floors": 6.46
-  }
+  },
+  "nearest_helped": [
+   {
+    "wait": 3.47,
+    "floors": 8.71
+   },
+   {
+    "wait": 3.83,
+    "floors": 8.0
+   },
+   {
+    "wait": 4.05,
+    "floors": 7.57
+   },
+   {
+    "wait": 4.53,
+    "floors": 6.81
+   },
+   {
+    "wait": 6.36,
+    "floors": 5.99
+   }
+  ]
  },
  "peak": {
   "levels": [
@@ -81,7 +125,29 @@
   "nearest": {
    "wait": 18.16,
    "floors": 5.09
-  }
+  },
+  "nearest_helped": [
+   {
+    "wait": 10.97,
+    "floors": 5.75
+   },
+   {
+    "wait": 11.36,
+    "floors": 5.5
+   },
+   {
+    "wait": 11.29,
+    "floors": 5.4
+   },
+   {
+    "wait": 12.08,
+    "floors": 5.08
+   },
+   {
+    "wait": 13.46,
+    "floors": 4.59
+   }
+  ]
  },
  "morning rush": {
   "levels": [
@@ -109,6 +175,28 @@
   "nearest": {
    "wait": 24.42,
    "floors": 3.75
-  }
+  },
+  "nearest_helped": [
+   {
+    "wait": 2.81,
+    "floors": 5.86
+   },
+   {
+    "wait": 3.08,
+    "floors": 5.7
+   },
+   {
+    "wait": 3.46,
+    "floors": 5.54
+   },
+   {
+    "wait": 4.31,
+    "floors": 5.15
+   },
+   {
+    "wait": 27.72,
+    "floors": 3.18
+   }
+  ]
  }
 }

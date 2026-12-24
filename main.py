@@ -39,6 +39,7 @@ class Settings(BaseModel):
     speed: Literal[1, 2, 4]
     paused: bool
     energy: int = Field(0, ge=0, lt=len(ENERGY_LEVELS))  # 0 saves time, the highest saves energy
+    same_help: bool = True  # the nearest-car tower also parks empty cars and moves callers
 
 
 class Height(BaseModel):
@@ -68,7 +69,10 @@ class Simulation:
 
     def change_settings(self, settings):
         self.settings = settings
-        self.buildings["ours"].park_beyond = ENERGY_LEVELS[settings.energy]
+        nearest, ours = self.buildings["nearest"], self.buildings["ours"]
+        ours.park_beyond = ENERGY_LEVELS[settings.energy]
+        nearest.park_beyond = ours.park_beyond if settings.same_help else None
+        nearest.swaps = settings.same_help
 
     def change_height(self, floors):
         self.floors = floors
@@ -272,8 +276,12 @@ async def change_height(body: Height, visitor: str = Visitor):
 
 @app.put("/settings")
 async def change_settings(body: Settings, visitor: str = Visitor):
-    """Change traffic, speed, pause or the energy level."""
-    simulation_for(visitor).change_settings(body)
+    """Change traffic, speed, pause or the energy level. Changing the help starts both towers again."""
+    simulation = simulation_for(visitor)
+    if body.same_help == simulation.settings.same_help:
+        simulation.change_settings(body)
+    else:
+        simulations[visitor] = Simulation(simulation.floors, body)
     return body
 
 

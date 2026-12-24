@@ -300,6 +300,13 @@ const Scene = (() => {
 
   return {
     onCarClick(action) { onCar = action; },
+    restart() {
+      for (const key in towers) {
+        towers[key].cars = null;
+        towers[key].riding.clear();
+        towers[key].people.clear();
+      }
+    },
     update(buildings, yours, newSpeed, newFloors) {
       speed = newSpeed;
       if (newFloors !== floors) changeHeight(newFloors);
