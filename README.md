@@ -2,7 +2,7 @@
 
 Multi-elevator dispatch simulator that gives each call to the car adding the least total waiting time, not just the nearest one. Uses greedy scheduling, priority queues and the LOOK algorithm, with 8-person cars, a REST API, a live dashboard and benchmarks against two simpler schedulers. Built with Python and FastAPI.
 
-**[Try it live](https://wirtschaftwkejfnijegnierngierngi.github.io/elevator/)**
+**[Try it live](https://elevator-green.vercel.app)**
 
 Made by **Rudraksha Singh Rathore** · [LinkedIn](https://www.linkedin.com/in/rudraksha-singh-076771434)
 
@@ -12,7 +12,7 @@ Both towers get exactly the same calls. The left one sends the nearest car. The 
 
 ## Results
 
-15 floors, 6 cars, 30 simulated runs of 30 minutes for each kind of traffic. ± is the 95% confidence margin.
+15 floors, 6 cars, 30 simulated runs of 30 minutes for each kind of traffic. ± is the 95% confidence margin. "This scheduler" is the whole system: the score, parking empty cars and moving callers. The other two only choose a car.
 
 | Average wait | Nearest car | First to arrive | This scheduler |
 |---|---|---|---|
@@ -26,6 +26,19 @@ Both towers get exactly the same calls. The left one sends the nearest car. The 
 | Longest wait | 128 s | 79 s | **38 s** |
 | 95% of people wait at most | 64 s | 16 s | **12 s** |
 | Average trip, call to exit | 31.4 s | 17.5 s | **15.9 s** |
+
+### Is it the score, or the parking?
+
+Mostly the parking. Here every rule gets the same parking and the same swapping, so only the choice of car differs (average wait / average trip, `python try_my_rule.py 30`):
+
+| Traffic | Nearest car | First to arrive | Least added time | `my_rule.py` |
+|---|---|---|---|---|
+| Light | 2.0 / 11.7 s | 1.5 / 11.1 s | 1.5 / 11.1 s | 1.5 / 11.1 s |
+| Normal | 3.5 / 13.4 s | 1.8 / 11.6 s | 1.8 / 11.5 s | 1.8 / 11.5 s |
+| Busy | 11.0 / 23.5 s | 4.3 / 16.3 s | 4.4 / 15.9 s | **4.2 / 15.8 s** |
+| Morning rush | 2.8 / 22.3 s | **1.1** / 20.1 s | 1.6 / **17.9 s** | 1.4 / 18.0 s |
+
+Predicting the arrival time clearly beats distance. Counting the delay to other people hardly changes the wait, but it makes trips shorter: by 2 seconds in the morning rush. The page and all the other tables use least added time.
 
 ### What does one second less waiting cost in energy?
 
@@ -155,6 +168,7 @@ After changing `static/` or a Python file, run `python build_demo.py` to update 
 - **Cars have a limit, and you can see it.** Without one, sending 100 people proves nothing. Each car holds 8, says FULL, and refuses a call it has no room for.
 - **People leave through the ground floor,** and the counter drops as they do, so you can see when a building is really empty.
 - **The height can change.** A rule tuned for 15 floors should still work in 5. Press - and the top floor disappears while the cars keep running: people on it move to the new top floor, and anyone going there gets out at the top instead.
+- **`my_rule.py` puts the new caller first.** Delays to people already waiting count half, a longer ride counts a tenth, and each floor of distance costs half a second, so a close car wins a near tie and saves energy.
 - **The simulation shows, this file explains.** The page has no text about how it works.
 
 ## Limits

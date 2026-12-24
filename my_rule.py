@@ -11,4 +11,11 @@ car with the LOWEST score gets the call. An offer holds:
 
 
 def my_rule(offer):
-    return offer["distance"]  # the simplest rule there is. Can you beat it?
+    """The new caller comes first, but the others still count.
+
+    - A delay to people already waiting counts half.
+    - A longer ride counts a tenth, because waiting outside is worse than riding.
+    - Each floor of distance costs half a second, so a close car wins a near tie and saves energy.
+    """
+    delay_to_others = offer["added_wait"] - offer["arrival"]
+    return offer["arrival"] + 0.5 * delay_to_others + 0.1 * offer["added_ride"] + 0.5 * offer["distance"]
