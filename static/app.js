@@ -57,13 +57,16 @@ function drawCall({from_floor, to_floor, nearest, ours}) {
   add($("optioncars"), "th", "", "Car");
   ours.options.forEach((_, i) => add($("optioncars"), "th", i + 1 === ours.car ? "sent" : "", i + 1));
   $("options").replaceChildren();
-  const rows = [["Arrives in", o => o.arrival + " s"], ["Delays people waiting", o => o.delay + " s"], ["Adds to rides", o => o.ride + " s"], ["Score, lowest wins", o => o.score.toFixed(1)]];
+  const rows = [["Floors away", o => o.distance], ["Arrives in", o => o.arrival + " s"], ["Delays people waiting", o => o.delay + " s"], ["Adds to rides", o => o.ride + " s"], ["Score, lowest wins", o => o.score.toFixed(1)]];
   for (const [label, value] of rows) {
     const row = add($("options"), "tr");
     add(row, "th", "", label);
     ours.options.forEach((o, i) => add(row, "td", i + 1 === ours.car ? "sent" : "", o ? value(o) : "no"));
   }
 }
+
+// What empty cars do at each energy level
+const PARKING = ["Empty cars move 3+ floors", "Empty cars move 4+ floors", "Empty cars move 5+ floors", "Empty cars move 7+ floors", "Empty cars stay put"];
 
 // The floors going one way, in that way's colour
 function addStops(cell, stops, up, arrow = "") {
@@ -93,6 +96,7 @@ function draw(status) {
 
   drawTradeoff(settings);
   if (document.activeElement !== $("energy")) $("energy").value = settings.energy;
+  $("parking").textContent = PARKING[settings.energy];
 
   $("stops").replaceChildren();
   for (const car of buildings.ours.cars) {

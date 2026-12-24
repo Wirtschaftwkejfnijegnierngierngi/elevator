@@ -1,6 +1,6 @@
 # Elevator Scheduling System
 
-Multi-elevator dispatch simulator that gives each call to the car adding the least total waiting time, not just the nearest one. Uses greedy scheduling, priority queues and the LOOK algorithm, with 8-person cars, a REST API, a live dashboard and benchmarks against two simpler schedulers. Built with Python and FastAPI.
+Multi-elevator dispatch simulator that weighs who a car helps against who it delays, instead of just sending the nearest one. Uses greedy scheduling, priority queues and the LOOK algorithm, with 8-person cars, a REST API, a live dashboard and benchmarks against simpler schedulers. Built with Python and FastAPI.
 
 **[Try it live](https://elevator-green.vercel.app)**
 
@@ -16,29 +16,29 @@ Both towers get exactly the same calls. The left one sends the nearest car. The 
 
 | Average wait | Nearest car | First to arrive | This scheduler |
 |---|---|---|---|
-| Light | 3.9 ±0.3 s | 2.5 ±0.1 s | **1.5 s** |
+| Light | 3.9 ±0.3 s | 2.5 ±0.1 s | **1.5 ±0.1 s** |
 | Normal | 7.1 ±0.3 s | 2.8 ±0.1 s | **1.8 s** |
-| Busy | 18.2 ±0.5 s | 5.1 ±0.1 s | **4.4 ±0.1 s** |
-| Morning rush | 24.4 ±0.9 s | 4.8 ±0.1 s | **1.6 ±0.1 s** |
+| Busy | 18.2 ±0.5 s | 5.1 ±0.1 s | **4.2 ±0.1 s** |
+| Morning rush | 24.4 ±0.9 s | 4.8 ±0.1 s | **1.4 ±0.1 s** |
 
 | Busy traffic | Nearest car | First to arrive | This scheduler |
 |---|---|---|---|
-| Longest wait | 128 s | 79 s | **38 s** |
+| Longest wait | 128 s | 79 s | **36 s** |
 | 95% of people wait at most | 64 s | 16 s | **12 s** |
-| Average trip, call to exit | 31.4 s | 17.5 s | **15.9 s** |
+| Average trip, call to exit | 31.4 s | 17.5 s | **15.8 s** |
 
 ### Is it the score, or the parking?
 
-Mostly the parking. Here every rule gets the same parking and the same swapping, so only the choice of car differs (average wait / average trip, `python try_my_rule.py 30`):
+Mostly the parking. Here every rule gets the same parking and the same swapping, so only the choice of car differs (average wait / average trip, `compare_rules.py`):
 
-| Traffic | Nearest car | First to arrive | Least added time | `my_rule.py` |
+| Traffic | Nearest car | First to arrive | Least added time | This scheduler |
 |---|---|---|---|---|
 | Light | 2.0 / 11.7 s | 1.5 / 11.1 s | 1.5 / 11.1 s | 1.5 / 11.1 s |
 | Normal | 3.5 / 13.4 s | 1.8 / 11.6 s | 1.8 / 11.5 s | 1.8 / 11.5 s |
 | Busy | 11.0 / 23.5 s | 4.3 / 16.3 s | 4.4 / 15.9 s | **4.2 / 15.8 s** |
 | Morning rush | 2.8 / 22.3 s | **1.1** / 20.1 s | 1.6 / **17.9 s** | 1.4 / 18.0 s |
 
-Predicting the arrival time clearly beats distance. Counting the delay to other people hardly changes the wait, but it makes trips shorter: by 2 seconds in the morning rush. The page and all the other tables use least added time.
+Predicting the arrival time clearly beats distance. Thinking about other people hardly changes the wait, but it makes trips shorter: by 2 seconds in the morning rush, where "first to arrive" still has the shortest wait.
 
 ### What does one second less waiting cost in energy?
 
@@ -46,12 +46,12 @@ Short waits need cars that drive to a good place while empty, and that uses ener
 
 | Traffic | Save time | | | | Save energy |
 |---|---|---|---|---|---|
-| Light | 1.5 s / 10.1 | 1.7 s / 9.0 | 1.8 s / 8.4 | 2.0 s / 7.8 | 2.4 s / 7.0 |
-| Normal | 1.8 s / 9.2 | 1.9 s / 8.5 | 2.0 s / 8.1 | 2.3 s / 7.4 | 2.7 s / 6.6 |
-| Busy | 4.4 s / 6.6 | 4.4 s / 6.5 | 4.5 s / 6.4 | 4.5 s / 6.1 | 4.6 s / 5.7 |
-| Morning rush | 1.6 s / 7.7 | 1.6 s / 7.5 | 1.6 s / 7.3 | 1.7 s / 6.9 | 4.7 s / 3.9 |
+| Light | 1.5 s / 10.0 | 1.7 s / 9.0 | 1.8 s / 8.4 | 2.0 s / 7.8 | 2.5 s / 7.0 |
+| Normal | 1.8 s / 9.1 | 1.9 s / 8.4 | 2.1 s / 8.0 | 2.3 s / 7.3 | 2.8 s / 6.5 |
+| Busy | 4.2 s / 6.4 | 4.2 s / 6.3 | 4.3 s / 6.2 | 4.3 s / 5.9 | 4.6 s / 5.4 |
+| Morning rush | 1.4 s / 7.5 | 1.5 s / 7.4 | 1.5 s / 7.2 | 1.6 s / 6.8 | 5.0 s / 3.7 |
 
-**In busy traffic, saving energy is almost free:** the cars are rarely empty, so 14% less travel costs only 0.2 s of waiting. In light traffic, 31% less travel costs almost a full second. So a building could switch to saving energy whenever it is busy, and almost nobody would notice.
+**Going almost all the way is cheap, the last step is not.** One step before the end, light traffic uses 22% less travel for half a second of waiting, and busy traffic 8% less for a tenth of a second. If empty cars never move at all, the average wait in the morning rush jumps from 1.6 s to 5.0 s.
 
 ### How close is it to the best possible?
 
@@ -60,9 +60,9 @@ Short waits need cars that drive to a good place while empty, and that uses ener
 | Average wait, five-minute runs | This scheduler | Best plan found |
 |---|---|---|
 | Light | 1.4 s | 1.4 s |
-| Normal | 1.7 s | 1.6 s |
-| Busy | 3.8 s | 3.8 s |
-| Morning rush | 1.2 s | 1.0 s |
+| Normal | 1.7 s | 1.7 s |
+| Busy | 3.9 s | 3.8 s |
+| Morning rush | 1.3 s | 1.1 s |
 
 This is the best plan the search found, not a proof that nothing better exists.
 
@@ -73,11 +73,11 @@ This is the best plan the search found, not a proof that nothing better exists.
 The first run installs FastAPI and Uvicorn into a private `.venv` folder, then the page opens in your browser. Keep the terminal window open while you use it.
 
     pip install -r requirements.txt
-    python -m pytest            # 29 tests, one of them runs 200 random buildings
+    python -m pytest            # 30 tests, one of them runs 200 random buildings
     python benchmark.py         # the first two tables
     python tradeoff.py          # the energy table and the chart on the page
     python best_possible.py     # the last table. Each of these takes a few minutes
-    python try_my_rule.py       # race your own rule from my_rule.py
+    python compare_rules.py     # the same help for every rule, and the breakdowns
 
 ## How each part of the stack is used
 
@@ -109,8 +109,10 @@ Each car has two heaps from Python's `heapq`: stops on the way up (lowest first)
 
 `try_call()` in `scheduler.py` plays the future twice on a copy of each car, once with the new caller and once without. The difference is the cost of saying yes:
 
-- the caller's own wait, plus the delay to everyone already waiting for that car
-- the time added to everyone's ride, which counts one tenth as much
+- the new caller's own wait counts in full
+- a delay to people already waiting for that car counts half
+- a longer ride counts a tenth, because standing outside is worse than riding
+- each floor of distance costs half a second, so a close car wins a near tie and saves energy
 
 `choose_car()` takes the lowest score. That is greedy: it takes the best choice for this call without knowing who will call next. A car with no free place, or one that is broken, is skipped.
 
@@ -118,8 +120,8 @@ Three rules in `building.py` make up for what a greedy choice cannot see:
 
 | Rule | What it does | What it was worth |
 |---|---|---|
-| `reconsider_one_caller()` | Each second, checks whether one waiting caller would now be better off with another car | When three cars break and return in busy traffic: longest wait 48 s down to 36 s. On a calm day it makes no difference |
-| `park_idle_cars()` | Empty cars wait where the next call is likely: all at one floor if half of recent calls start there, otherwise spread out | Morning rush wait: 4.7 s down to 1.6 s. Light traffic: 2.4 s down to 1.5 s |
+| `reconsider_one_caller()` | Each second, checks whether one waiting caller would now be better off with another car | When three cars break for five minutes in busy traffic: longest wait 86 s down to 66 s, average 7.4 s down to 6.9 s. On a calm day it makes no difference |
+| `park_idle_cars()` | Empty cars wait where the next call is likely: all at one floor if half of recent calls start there, otherwise spread out | Morning rush wait: 5.0 s down to 1.5 s. Light traffic: 2.5 s down to 1.5 s |
 | `break_car()` | A broken car stops, and everyone waiting for it or inside it gets another car | Nobody is stranded |
 
 ### REST API: how the page talks to Python
@@ -156,8 +158,7 @@ After changing `static/` or a Python file, run `python build_demo.py` to update 
 | `building.py` | All cars and callers, swapping, parking |
 | `traffic.py` | Random callers, including the morning rush |
 | `main.py` | REST API |
-| `benchmark.py`, `tradeoff.py`, `best_possible.py` | The results above |
-| `my_rule.py`, `try_my_rule.py` | Write a scheduling rule and race it against the others |
+| `benchmark.py`, `compare_rules.py`, `tradeoff.py`, `best_possible.py` | The results above |
 | `test_elevator.py`, `test_api.py` | Tests for the simulation and the API |
 | `test_demo.py` | Checks that `docs/` is up to date |
 | `static/` | The page. `scene.js` draws the towers |
@@ -168,7 +169,7 @@ After changing `static/` or a Python file, run `python build_demo.py` to update 
 - **Cars have a limit, and you can see it.** Without one, sending 100 people proves nothing. Each car holds 8, says FULL, and refuses a call it has no room for.
 - **People leave through the ground floor,** and the counter drops as they do, so you can see when a building is really empty.
 - **The height can change.** A rule tuned for 15 floors should still work in 5. Press - and the top floor disappears while the cars keep running: people on it move to the new top floor, and anyone going there gets out at the top instead.
-- **`my_rule.py` puts the new caller first.** Delays to people already waiting count half, a longer ride counts a tenth, and each floor of distance costs half a second, so a close car wins a near tie and saves energy.
+- **The new caller comes first.** A rule that only adds up everybody's time was tried before this one. It did slightly worse in busy traffic, so the others now count, but less.
 - **The simulation shows, this file explains.** The page has no text about how it works.
 
 ## Limits

@@ -2,7 +2,7 @@
 from statistics import mean, stdev
 
 from building import Building
-from scheduler import first_to_arrive, least_added_time, nearest_car
+from scheduler import caller_first, first_to_arrive, nearest_car
 from traffic import FLOORS, make_traffic
 
 CARS = 6
@@ -12,9 +12,9 @@ KINDS = ["light", "normal", "peak", "morning rush"]
 SCHEDULERS = {
     "nearest car": {"cost_function": nearest_car, "swaps": False, "park_beyond": None},
     "first to arrive": {"cost_function": first_to_arrive, "swaps": False, "park_beyond": None},
-    "score only": {"cost_function": least_added_time, "swaps": False, "park_beyond": None},
-    "score + parking": {"cost_function": least_added_time, "swaps": False},
-    "my scheduler": {"cost_function": least_added_time, "swaps": True},
+    "score only": {"cost_function": caller_first, "swaps": False, "park_beyond": None},
+    "score + parking": {"cost_function": caller_first, "swaps": False},
+    "my scheduler": {"cost_function": caller_first, "swaps": True},
 }
 
 

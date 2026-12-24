@@ -96,6 +96,7 @@ class Simulation:
             result[name]["options"] = [
                 offer and {
                     "arrival": offer["arrival"],
+                    "distance": offer["distance"],
                     "delay": offer["added_wait"] - offer["arrival"],
                     "ride": offer["added_ride"],
                     "score": round(building.cost_function(offer), 1),

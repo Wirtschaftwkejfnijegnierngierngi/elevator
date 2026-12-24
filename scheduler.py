@@ -1,7 +1,10 @@
 """Decides which car answers each request. This is the heart of the project."""
 import copy
 
-RIDE_WEIGHT = 0.1  # one second of extra riding counts as a tenth of a second of waiting
+# What one second for the new caller is worth compared with everything else
+DELAY_WEIGHT = 0.5     # a second of delay to somebody already waiting
+RIDE_WEIGHT = 0.1      # a second of extra riding: better than standing outside
+DISTANCE_WEIGHT = 0.5  # a floor of distance: a close car wins a near tie and saves energy
 
 
 def play_out(car, passenger=None):
@@ -66,8 +69,17 @@ def first_to_arrive(offer):
 
 
 def least_added_time(offer):
-    """OURS: the car that costs everybody the least time."""
+    """BASELINE 3: the car that costs everybody the least time, nobody first."""
     return offer["added_wait"] + RIDE_WEIGHT * offer["added_ride"]
+
+
+def caller_first(offer):
+    """OURS: the new caller comes first, but the others still count."""
+    delay_to_others = offer["added_wait"] - offer["arrival"]
+    return (offer["arrival"]
+            + DELAY_WEIGHT * delay_to_others
+            + RIDE_WEIGHT * offer["added_ride"]
+            + DISTANCE_WEIGHT * offer["distance"])
 
 
 def choose_car(cars, costs):

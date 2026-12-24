@@ -2,7 +2,7 @@
 from collections import deque
 
 from elevator import IDLE, Elevator, Passenger
-from scheduler import choose_car, least_added_time, try_call
+from scheduler import caller_first, choose_car, try_call
 
 # An idle car only moves to a better waiting place if it is further away than this many
 # floors. Small numbers save time, big numbers save energy. None: idle cars never move.
@@ -15,7 +15,7 @@ BUSY_SHARE = 0.5    # a floor is "busy" when this share of recent calls start th
 
 
 class Building:
-    def __init__(self, floors=15, car_count=6, cost_function=least_added_time,
+    def __init__(self, floors=15, car_count=6, cost_function=caller_first,
                  swaps=True, park_beyond=ENERGY_LEVELS[0]):
         self.floors = floors
         self.cost_function = cost_function

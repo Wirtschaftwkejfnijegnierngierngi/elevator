@@ -2,7 +2,7 @@ import random
 
 from building import ENERGY_LEVELS, Building
 from elevator import CAPACITY, DOWN, UP, Elevator, Passenger
-from scheduler import first_to_arrive, least_added_time, nearest_car, try_call
+from scheduler import caller_first, first_to_arrive, least_added_time, nearest_car, try_call
 from traffic import make_traffic
 
 
@@ -137,7 +137,7 @@ def test_ninth_person_gets_another_car():
 
 def test_nobody_is_lost_or_overloaded():
     for kind in ["peak", "morning rush"]:
-        for cost in [nearest_car, first_to_arrive, least_added_time]:
+        for cost in [nearest_car, first_to_arrive, least_added_time, caller_first]:
             calls = make_traffic(kind, 900, seed=1)
             building = Building(cost_function=cost)
             while calls or building.is_busy():
@@ -269,3 +269,15 @@ def test_a_car_above_the_new_top_floor():
     assert passenger in car.riding
     building.change_height(9)
     assert car.floor == 9 and not car.riding and passenger.dropoff_time is not None
+
+
+def test_caller_first_makes_the_choices_it_was_built_on():
+    def offer(distance, arrival, delay_to_others, added_ride):
+        return {"distance": distance, "arrival": arrival, "added_wait": arrival + delay_to_others, "added_ride": added_ride}
+
+    # 10 s faster for the caller beats 5 s more waiting for three others
+    assert caller_first(offer(3, 4, 15, 0)) < caller_first(offer(3, 14, 0, 0))
+    # 7 s faster for the caller beats a 5 s longer ride for four people
+    assert caller_first(offer(3, 5, 0, 20)) < caller_first(offer(3, 12, 0, 0))
+    # 1 s slower is fine if the car is four floors closer
+    assert caller_first(offer(2, 8, 0, 0)) < caller_first(offer(6, 7, 0, 0))
