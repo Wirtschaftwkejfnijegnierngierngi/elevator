@@ -186,7 +186,7 @@ After changing `static/` or a Python file, run `python build_demo.py` to update 
 | `benchmark.py`, `compare_rules.py`, `check_claims.py`, `tradeoff.py`, `best_possible.py` | The results above |
 | `test_elevator.py`, `test_api.py` | Tests for the simulation and the API. GitHub also starts `start.bat` on Windows after every push |
 | `test_demo.py` | Checks that `docs/` is up to date |
-| `static/` | The page. `scene.js` draws the towers |
+| `static/` | The page. `scene.js` draws the towers, `sounds.js` makes the sounds |
 | `run.py`, `start.bat` | Launcher |
 | `docs/`, `build_demo.py` | The online copy, and the script that builds it |
 | `vercel.json`, `render.yaml` | Settings for hosting |

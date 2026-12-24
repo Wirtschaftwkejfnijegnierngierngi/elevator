@@ -74,6 +74,27 @@ function addStops(cell, stops, up, arrow = "") {
   if (floors.length) add(cell, "span", up ? "up" : "down", arrow + floors.join(", "));
 }
 
+// Sounds for things that happen by themselves: a full car, the end of a race, the car for the visitor's own call.
+let fullCars = new Set(), racing = false, calledAfter = null, rung = new Set();
+function listen({buildings, crowd, call}) {
+  const now = new Set();
+  for (const key in buildings) buildings[key].cars.forEach((car, i) => { if (car.riders.length >= buildings[key].capacity) now.add(key + i); });
+  if ([...now].some(car => !fullCars.has(car))) Sounds.full();
+  fullCars = now;
+
+  const bothBusy = crowd && buildings.nearest.crowd.left > 0 && buildings.ours.crowd.left > 0;
+  if (racing && crowd && !bothBusy) Sounds.finish();
+  racing = bothBusy;
+
+  if (calledAfter === null || !call || call.id === calledAfter) return;
+  for (const [key, pitch] of [["nearest", 660], ["ours", 880]]) {
+    if (call[key].waited === null || rung.has(key)) continue;
+    rung.add(key);
+    Sounds.ding(pitch);
+  }
+  if (rung.size === 2) calledAfter = null;
+}
+
 let latest, demo = null, touched = false;
 function draw(status) {
   const previous = latest && latest.settings;
@@ -82,6 +103,7 @@ function draw(status) {
   if (previous && (previous.same_help !== settings.same_help || previous.buttons !== settings.buttons)) Scene.restart();
   Scene.update(buildings, call && call.id, settings.paused ? 0 : settings.speed, height.floors);
   drawSigns(buildings);
+  listen(status);
   $("message").textContent = crowd ? crowdMessage(status) : "";
   document.body.classList.remove("starting");
   if (!demo) demo = setTimeout(playDemo, 2500);
@@ -196,7 +218,11 @@ async function refresh() {
 
 // ---------- buttons ----------
 const saveSettings = paused => send("PUT", "/settings", {traffic: $("traffic").value, speed: Number($("speed").value), energy: Number($("energy").value), same_help: $("help").value === "same", buttons: $("buttons").value === "updown", paused});
-const toggleCar = id => send("PUT", "/cars/" + id, {in_service: !latest.buildings.ours.cars[id - 1].in_service});
+const toggleCar = id => {
+  const works = latest.buildings.ours.cars[id - 1].in_service;
+  Sounds.wake().then(works ? Sounds.broken : Sounds.repaired);
+  send("PUT", "/cars/" + id, {in_service: !works});
+};
 Scene.onCarClick(toggleCar);
 $("crowd").onsubmit = e => {
   e.preventDefault();
@@ -207,17 +233,20 @@ $("one").onsubmit = e => {
   const same = $("from").value === $("to").value;
   $("to").setCustomValidity(same ? "Choose a different floor" : "");
   if (same) return $("to").reportValidity();
+  calledAfter = latest.call ? latest.call.id : 0;
+  rung = new Set();
   send("POST", "/requests", {from_floor: Number($("from").value), to_floor: Number($("to").value)});
 };
-$("lower").onclick = () => send("PUT", "/building", {floors: latest.height.floors - 1});
-$("taller").onclick = () => send("PUT", "/building", {floors: latest.height.floors + 1});
+$("lower").onclick = () => { Sounds.wake().then(Sounds.smash); send("PUT", "/building", {floors: latest.height.floors - 1}); };
+$("taller").onclick = () => { Sounds.wake().then(Sounds.build); send("PUT", "/building", {floors: latest.height.floors + 1}); };
 $("from").oninput = $("to").oninput = () => $("to").setCustomValidity("");
 $("traffic").onchange = $("speed").onchange = $("energy").onchange = $("help").onchange = $("buttons").onchange = () => saveSettings(latest.settings.paused);
+$("sound").onclick = () => { $("sound").textContent = Sounds.toggle() ? "Sound on" : "Sound off"; };
 $("pause").onclick = () => saveSettings(!latest.settings.paused);
 
 // A visitor who does nothing still sees a race: 20 people go home by themselves, once.
-addEventListener("pointerdown", () => { touched = true; }, {capture: true});
-addEventListener("keydown", () => { touched = true; }, {capture: true});
+addEventListener("pointerdown", () => { touched = true; Sounds.wake(); }, {capture: true});
+addEventListener("keydown", () => { touched = true; Sounds.wake(); }, {capture: true});
 function playDemo() {
   if (!touched && !latest.crowd) send("POST", "/crowds", {kind: "home", size: 20});
 }

@@ -22,7 +22,8 @@
   <div class="set"><span>Break a car</span><span id="breakers"></span></div>
   <div class="set"><label>Traffic <select id="traffic"><option value="none">nobody</option><option value="light">quiet</option><option value="normal">normal</option><option value="peak">busy</option><option value="morning rush">morning rush</option></select></label>
   <label>Speed <select id="speed"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select></label>
-  <button id="pause" type="button">Pause</button></div>
+  <button id="pause" type="button">Pause</button>
+  <button id="sound" type="button">Sound on</button></div>
   <div class="set"><label for="energy">Save time</label><input id="energy" type="range" min="0" max="4" step="1" value="0" aria-label="Energy level: left saves time, right saves energy"><label for="energy">Save energy</label><span id="parking"></span></div>
   <div class="set"><span>Floors</span><button id="lower" type="button" aria-label="Remove the top floor">-</button><output id="floors">15</output><button id="taller" type="button" aria-label="Add a floor on top">+</button><span id="metres"></span></div>
   <div class="set"><label>Nearest car gets <select id="help"><option value="same">the same help</option><option value="none">no help</option></select></label>
@@ -54,6 +55,7 @@
 </main>
 <script src="static/scene.js"></script>
 <script src="static/api_server.js"></script>
+<script src="static/sounds.js"></script>
 <script src="static/app.js"></script>
 </body>
 </html>

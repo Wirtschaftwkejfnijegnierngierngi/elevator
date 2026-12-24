@@ -3,7 +3,7 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-PAGE_FILES = ["style.css", "scene.js", "api_browser.js", "worker.js", "app.js", "tradeoff.json", "jersey10.woff2"]
+PAGE_FILES = ["style.css", "scene.js", "sounds.js", "api_browser.js", "worker.js", "app.js", "tradeoff.json", "jersey10.woff2"]
 PYTHON_FILES = ["elevator.py", "scheduler.py", "building.py", "traffic.py", "main.py"]
 
 
