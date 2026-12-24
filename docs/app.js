@@ -57,7 +57,7 @@ function drawCall({from_floor, to_floor, nearest, ours}) {
   add($("optioncars"), "th", "", "Car");
   ours.options.forEach((_, i) => add($("optioncars"), "th", i + 1 === ours.car ? "sent" : "", i + 1));
   $("options").replaceChildren();
-  const rows = [["Floors away", o => o.distance], ["Arrives in", o => o.arrival + " s"], ["Delays people waiting", o => o.delay + " s"], ["Adds to rides", o => o.ride + " s"], ["Score, lowest wins", o => o.score.toFixed(1)]];
+  const rows = [["Floors away", o => o.distance], ["Arrives in", o => o.arrival + " s"], ["Delays people waiting", o => o.delay + " s"], ["Adds to rides", o => o.ride + " s"], ["Waits over 20 s", o => o.long + " s"], ["Score, lowest wins", o => o.score.toFixed(1)]];
   for (const [label, value] of rows) {
     const row = add($("options"), "tr");
     add(row, "th", "", label);
@@ -76,9 +76,10 @@ function addStops(cell, stops, up, arrow = "") {
 
 let latest, demo = null, touched = false;
 function draw(status) {
+  const previous = latest && latest.settings;
   latest = status;
   const {settings, buildings, crowd, call, height} = status;
-  if (latest && latest.settings.same_help !== settings.same_help) Scene.restart();
+  if (previous && (previous.same_help !== settings.same_help || previous.buttons !== settings.buttons)) Scene.restart();
   Scene.update(buildings, call && call.id, settings.paused ? 0 : settings.speed, height.floors);
   drawSigns(buildings);
   $("message").textContent = crowd ? crowdMessage(status) : "";
@@ -98,6 +99,7 @@ function draw(status) {
   drawTradeoff(settings);
   if (document.activeElement !== $("energy")) $("energy").value = settings.energy;
   if (document.activeElement !== $("help")) $("help").value = settings.same_help ? "same" : "none";
+  if (document.activeElement !== $("buttons")) $("buttons").value = settings.buttons ? "updown" : "floor";
   $("parking").textContent = PARKING[settings.energy];
 
   $("stops").replaceChildren();
@@ -126,13 +128,13 @@ function draw(status) {
 let tradeoff = null, drawn = "";
 const TRAFFIC_NAMES = {none: "light", light: "light", normal: "normal", peak: "peak", "morning rush": "morning rush"};
 const WORDS = {light: "quiet", normal: "normal", peak: "busy", "morning rush": "morning rush"};
-function drawTradeoff({traffic, energy, same_help}) {
-  const kind = TRAFFIC_NAMES[traffic], width = $("chart").clientWidth, key = [kind, energy, same_help, width].join();
+function drawTradeoff({traffic, energy, same_help, buttons}) {
+  const kind = TRAFFIC_NAMES[traffic], width = $("chart").clientWidth, key = [kind, energy, same_help, buttons, width].join();
   if (!tradeoff || key === drawn) return;
   drawn = key;
   const {levels} = tradeoff[kind], now = levels[energy], nearest = same_help ? tradeoff[kind].nearest_helped[energy] : tradeoff[kind].nearest;
   $("tradetitle").textContent = `Time against energy, ${WORDS[kind]} traffic`;
-  $("tradenote").textContent = `This setting: ${now.wait.toFixed(1)} s average wait, ${now.floors.toFixed(1)} floors travelled per person. Nearest car: ${nearest.wait.toFixed(1)} s, ${nearest.floors.toFixed(1)} floors.`;
+  $("tradenote").textContent = `This setting: ${now.wait.toFixed(1)} s average wait, ${now.floors.toFixed(1)} floors travelled per person. Nearest car: ${nearest.wait.toFixed(1)} s, ${nearest.floors.toFixed(1)} floors.${buttons ? " Measured with callers who press their floor." : ""}`;
   $("chart").replaceChildren();
   const make = (tag, attributes, text = "") => {
     const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -193,7 +195,7 @@ async function refresh() {
 }
 
 // ---------- buttons ----------
-const saveSettings = paused => send("PUT", "/settings", {traffic: $("traffic").value, speed: Number($("speed").value), energy: Number($("energy").value), same_help: $("help").value === "same", paused});
+const saveSettings = paused => send("PUT", "/settings", {traffic: $("traffic").value, speed: Number($("speed").value), energy: Number($("energy").value), same_help: $("help").value === "same", buttons: $("buttons").value === "updown", paused});
 const toggleCar = id => send("PUT", "/cars/" + id, {in_service: !latest.buildings.ours.cars[id - 1].in_service});
 Scene.onCarClick(toggleCar);
 $("crowd").onsubmit = e => {
@@ -210,7 +212,7 @@ $("one").onsubmit = e => {
 $("lower").onclick = () => send("PUT", "/building", {floors: latest.height.floors - 1});
 $("taller").onclick = () => send("PUT", "/building", {floors: latest.height.floors + 1});
 $("from").oninput = $("to").oninput = () => $("to").setCustomValidity("");
-$("traffic").onchange = $("speed").onchange = $("energy").onchange = $("help").onchange = () => saveSettings(latest.settings.paused);
+$("traffic").onchange = $("speed").onchange = $("energy").onchange = $("help").onchange = $("buttons").onchange = () => saveSettings(latest.settings.paused);
 $("pause").onclick = () => saveSettings(!latest.settings.paused);
 
 // A visitor who does nothing still sees a race: 20 people go home by themselves, once.

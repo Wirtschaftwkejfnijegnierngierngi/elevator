@@ -77,3 +77,12 @@ def test_nearest_car_can_get_the_same_help(client):
     client.put("/settings", json={**settings, "same_help": False}, headers=me)
     plain = main.simulations["help"].buildings["nearest"]
     assert plain is not nearest and not plain.swaps and plain.park_beyond is None
+
+
+def test_callers_can_use_up_and_down_buttons(client):
+    settings = {"traffic": "none", "speed": 1, "paused": False, "buttons": True}
+    me = {"X-Visitor": "buttons"}
+    client.put("/settings", json=settings, headers=me)
+    assert all(b.buttons for b in main.simulations["buttons"].buildings.values())
+    client.post("/requests", json={"from_floor": 3, "to_floor": 9}, headers=me)
+    assert main.simulations["buttons"].buildings["ours"].passengers[-1].top == 15

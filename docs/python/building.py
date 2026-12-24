@@ -16,11 +16,12 @@ BUSY_SHARE = 0.5    # a floor is "busy" when this share of recent calls start th
 
 class Building:
     def __init__(self, floors=15, car_count=6, cost_function=caller_first,
-                 swaps=True, park_beyond=ENERGY_LEVELS[0]):
+                 swaps=True, park_beyond=ENERGY_LEVELS[0], buttons=False):
         self.floors = floors
         self.cost_function = cost_function
         self.swaps = swaps        # may a waiting caller be given a better car?
         self.park_beyond = park_beyond  # see ENERGY_LEVELS
+        self.buttons = buttons    # True: callers press up or down, and choose a floor inside the car
         self.time = 0
         self.passengers = []
         self.unassigned = []      # callers waiting for a car with a free place
@@ -48,6 +49,7 @@ class Building:
             raise ValueError("from_floor and to_floor must be different")
 
         passenger = Passenger(len(self.passengers) + 1, from_floor, to_floor, self.time)
+        passenger.top = self.floors if self.buttons else None
         self.passengers.append(passenger)
         self.recent.append(from_floor)
         offers = self.find_car_for(passenger)
@@ -57,7 +59,7 @@ class Building:
         return None if offer is None else self.cost_function(offer)
 
     def find_car_for(self, passenger):
-        offers = [try_call(car, passenger) for car in self.cars]
+        offers = [try_call(car, passenger, self.time) for car in self.cars]
         car = choose_car(self.cars, [self.cost(offer) for offer in offers])
         if car is None:
             passenger.car_id = None
@@ -99,10 +101,10 @@ class Building:
 
         without = old_car.make_copy()
         without.remove(next(p for p in without.waiting if p.id == passenger.id))
-        staying = try_call(without, passenger)
+        staying = try_call(without, passenger, self.time)
         if staying is None:
             return
-        offers = [None if car is old_car else try_call(car, passenger) for car in self.cars]
+        offers = [None if car is old_car else try_call(car, passenger, self.time) for car in self.cars]
         new_car = choose_car(self.cars, [self.cost(offer) for offer in offers])
         if new_car is None:
             return

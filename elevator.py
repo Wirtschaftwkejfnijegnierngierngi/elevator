@@ -26,12 +26,26 @@ class Passenger:
         self.dropoff_time = None
         self.car_id = None      # which car was sent
         self.estimate = None    # seconds we expected it to take
+        self.top = None         # set when the caller only pressed up or down: the highest floor
 
     @property
     def direction(self):
         return UP if self.to_floor > self.from_floor else DOWN
 
+    @property
+    def planned_floor(self):
+        """Where the scheduler thinks this caller is going.
+
+        A caller who only pressed up or down has not said, so it guesses: halfway to the end.
+        """
+        if self.top is None:
+            return self.to_floor
+        end = self.top if self.direction == UP else 1
+        return self.from_floor + (end - self.from_floor + self.direction) // 2
+
     def move_below(self, top):
+        if self.top is not None:
+            self.top = top
         self.from_floor = min(self.from_floor, top)
         self.to_floor = min(self.to_floor, top)
 

@@ -188,7 +188,8 @@ def test_random_chaos():
     for seed in range(200):
         rng = random.Random(seed)
         building = Building(floors=rng.randint(5, 15), car_count=rng.randint(1, 6),
-                            park_beyond=rng.choice(ENERGY_LEVELS), swaps=rng.random() < 0.5)
+                            park_beyond=rng.choice(ENERGY_LEVELS), swaps=rng.random() < 0.5,
+                            buttons=seed % 2 == 1)
         for _ in range(150):
             if rng.random() < rng.choice([0.1, 0.5, 0.9]):
                 building.request(*rng.sample(range(1, building.floors + 1), 2))
@@ -273,7 +274,8 @@ def test_a_car_above_the_new_top_floor():
 
 def test_caller_first_makes_the_choices_it_was_built_on():
     def offer(distance, arrival, delay_to_others, added_ride):
-        return {"distance": distance, "arrival": arrival, "added_wait": arrival + delay_to_others, "added_ride": added_ride}
+        return {"distance": distance, "arrival": arrival, "added_wait": arrival + delay_to_others, "added_ride": added_ride,
+                "added_long": 0}
 
     # 10 s faster for the caller beats 5 s more waiting for three others
     assert caller_first(offer(3, 4, 15, 0)) < caller_first(offer(3, 14, 0, 0))
@@ -281,3 +283,35 @@ def test_caller_first_makes_the_choices_it_was_built_on():
     assert caller_first(offer(3, 5, 0, 20)) < caller_first(offer(3, 12, 0, 0))
     # 1 s slower is fine if the car is four floors closer
     assert caller_first(offer(2, 8, 0, 0)) < caller_first(offer(6, 7, 0, 0))
+
+
+def test_people_who_waited_long_count_extra():
+    """The same detour costs more once somebody has already waited 20 seconds."""
+    car = Elevator(1, 1)
+    car.assign(Passenger(1, 10, 15, 0), 0)
+    caller = Passenger(2, 5, 8, 30)
+    early, late = try_call(car, caller, now=0), try_call(car, caller, now=30)
+    assert early["added_wait"] == late["added_wait"]
+    assert early["added_long"] == 0
+    assert late["added_long"] == late["added_wait"] - late["arrival"] > 0  # every second of delay is over the limit
+    assert caller_first(late) == caller_first(early) + late["added_long"]
+
+
+def test_up_and_down_buttons_hide_the_floor():
+    """With buttons the choice of car may not depend on a floor the caller has not told anybody."""
+    def cars_sent(to_floor):
+        building = Building(buttons=True)
+        for from_floor, to in [(2, 9), (13, 4), (6, 12), (11, 3)]:
+            building.request(from_floor, to)
+            building.step()
+        passenger, offers = building.request(5, to_floor)
+        return passenger.car_id, offers
+
+    assert cars_sent(6) == cars_sent(15) == cars_sent(10)
+    for top in range(5, 16):
+        for start in range(1, top + 1):
+            for end in {1, top} - {start}:
+                guest = Passenger(1, start, end, 0)
+                guest.top = top
+                assert 1 <= guest.planned_floor <= top
+                assert (guest.planned_floor - start) * guest.direction > 0  # the right way
